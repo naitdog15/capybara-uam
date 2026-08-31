@@ -59,6 +59,7 @@ One entry per mod. Add a new entry when starting work on a new backport.
        neoforge.mods.toml as license="${mod_license}". -->
   - See **Licensing caution** below — this conflicts with the Rights & Ownership Statement above,
     which presumes an open-source upstream license.
+- Port permission: obtained from the mod owner (user-confirmed 2026-08-31).
 - **Original Source URL:**
   - GitHub (canonical): <https://github.com/ZestyBlaze/Capybara-UAM> — branch `1.21-nf`
     <!-- source: neoforge.mods.toml issueTrackerURL="https://github.com/ZestyBlaze/Capybara-UAM/issues"
