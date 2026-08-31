@@ -1,0 +1,21 @@
+{
+  "capybara.ambient": {
+    "subtitle": "subtitle.capybara_uam.capybara.ambient",
+    "sounds": [
+      { "name": "capybara_uam:ambient_1" },
+      { "name": "capybara_uam:ambient_2" }
+    ]
+  },
+  "capybara.death": {
+    "subtitle": "subtitle.capybara_uam.capybara.death",
+    "sounds": [
+      { "name": "capybara_uam:death" }
+    ]
+  },
+  "capybara.hurt": {
+    "subtitle": "subtitle.capybara_uam.capybara.hurt",
+    "sounds": [
+      { "name": "capybara_uam:hurt" }
+    ]
+  }
+}

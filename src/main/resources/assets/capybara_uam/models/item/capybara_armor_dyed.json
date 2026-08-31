@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "capybara_uam:item/capybara_armor",
+    "layer1": "capybara_uam:item/capybara_armor_overlay"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "minecraft:armadillo_scute",
+      "required": false
+    },
+    {
+      "id": "#c:armadillo_scutes",
+      "required": false
+    },
+    {
+      "id": "#c:armadillo_scute",
+      "required": false
+    },
+    {
+      "id": "#forge:armadillo_scutes",
+      "required": false
+    },
+    {
+      "id": "#forge:armadillo_scute",
+      "required": false
+    }
+  ]
+}

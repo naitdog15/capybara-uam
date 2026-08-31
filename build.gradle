@@ -1,0 +1,145 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+
+def mod_version             = project.hasProperty('mod_version')             ? project.mod_version             : '1.0.0'
+def mod_group_id            = project.hasProperty('mod_group_id')            ? project.mod_group_id            : 'com.temog.backport'
+def mod_id                  = project.hasProperty('mod_id')                  ? project.mod_id                  : 'capybara_uam'
+def mapping_channel         = project.hasProperty('mapping_channel')         ? project.mapping_channel         : 'official'
+def mapping_version         = project.hasProperty('mapping_version')         ? project.mapping_version         : '1.20.1'
+def minecraft_version       = project.hasProperty('minecraft_version')       ? project.minecraft_version       : '1.20.1'
+def forge_version           = project.hasProperty('forge_version')           ? project.forge_version           : '47.4.10'
+def minecraft_version_range = project.hasProperty('minecraft_version_range') ? project.minecraft_version_range : '[1.20.1,1.21)'
+def forge_version_range     = project.hasProperty('forge_version_range')     ? project.forge_version_range     : '[47,)'
+def loader_version_range    = project.hasProperty('loader_version_range')    ? project.loader_version_range    : '[47,)'
+def mod_name                = project.hasProperty('mod_name')                ? project.mod_name                : 'UAM: Capybara Standalone'
+def mod_license             = project.hasProperty('mod_license')             ? project.mod_license             : 'All Rights Reserved'
+def mod_authors             = project.hasProperty('mod_authors')             ? project.mod_authors             : 'Temog'
+def mod_description         = project.hasProperty('mod_description')         ? project.mod_description         : 'Forge 1.20.1 standalone port of the Capybara from Unnamed Animal Mod.'
+
+version = mod_version
+group   = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+println "Java: ${System.getProperty 'java.version'}, JVM: ${System.getProperty 'java.vm.version'} (${System.getProperty 'java.vendor'}), Arch: ${System.getProperty 'os.arch'}"
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+    copyIdeResources = true
+    accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
+
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.console.level', 'info'
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', file('build/createSrgToMcp/output.srg').absolutePath
+            arg '-mixin.config=capybara_uam.mixins.json'
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                }
+            }
+        }
+
+        client {
+            jvmArgs '-Xms2G', '-Xmx4G',
+                    '-XX:+UseG1GC',
+                    '-XX:MaxGCPauseMillis=50'
+            property 'forge.enabledGameTestNamespaces', mod_id
+        }
+
+        server {
+            property 'forge.enabledGameTestNamespaces', mod_id
+            args '--nogui'
+        }
+
+        gameTestServer {
+            property 'forge.enabledGameTestNamespaces', mod_id
+        }
+
+        data {
+            workingDirectory project.file('run-data')
+            args '--mod', mod_id, '--all',
+                 '--output', file('src/generated/resources/'),
+                 '--existing', file('src/main/resources/')
+        }
+    }
+}
+
+sourceSets {
+    main {
+        resources {
+            srcDir 'src/generated/resources'
+        }
+    }
+    test {
+        java.setSrcDirs([])
+        resources.setSrcDirs([])
+    }
+}
+
+repositories {
+    maven { url 'https://modmaven.dev' }
+    maven { url 'https://api.modrinth.com/maven' }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+
+    // MixinExtras — useful for complex backport injection patterns
+    compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.3.5"))
+    implementation(jarJar("io.github.llamalad7:mixinextras-forge:0.3.5")) {
+        jarJar.ranged(it, "[0.3.5,)")
+    }
+
+    // To add a reference jar for compile-only deobf access:
+    //   compileOnly fg.deobf(files('reference/some-mod-1.21.jar'))
+}
+
+def sharedReplaceProperties = [
+    minecraft_version      : minecraft_version,
+    minecraft_version_range: minecraft_version_range,
+    forge_version          : forge_version,
+    forge_version_range    : forge_version_range,
+    loader_version_range   : loader_version_range,
+    mod_id                 : mod_id,
+    mod_name               : mod_name,
+    mod_license            : mod_license,
+    mod_version            : mod_version,
+    mod_authors            : mod_authors,
+    mod_description        : mod_description,
+]
+
+tasks.named('processResources', ProcessResources).configure {
+    inputs.properties sharedReplaceProperties
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand sharedReplaceProperties + [project: project]
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs << '-Xlint:-removal' << '-Xlint:-deprecation' << '-Xlint:-unchecked'
+}
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            artifact jar
+        }
+    }
+    repositories {
+        maven {
+            url "file://${project.projectDir}/mcmodsrepo"
+        }
+    }
+}

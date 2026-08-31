@@ -1,0 +1,921 @@
+package com.temog.unnamedanimalmod.common.entity;
+
+import com.temog.unnamedanimalmod.CapybaraTags;
+import com.temog.unnamedanimalmod.CapybaraConfig;
+import com.temog.unnamedanimalmod.CapybaraUAM;
+import com.temog.unnamedanimalmod.common.EntityRegistry;
+import com.temog.unnamedanimalmod.common.SoundRegistry;
+import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraAnimalAttractionGoal;
+import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraFollowOwnerGoal;
+import com.temog.unnamedanimalmod.common.item.ArmorCrackiness;
+import com.temog.unnamedanimalmod.common.item.CapybaraArmorItem;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.particles.ItemParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.*;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathFinder;
+import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraftforge.event.ForgeEventFactory;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+
+public class Capybara extends TamableAnimal implements MenuProvider, Saddleable {
+    // Baby uses explicit dimensions since EntityDimensions.withEyeHeight doesn't exist in 1.20.1
+    public static final EntityDimensions BABY_DIMENSIONS = EntityDimensions.scalable(0.4f, 0.55f);
+
+    public static final int CONTAINER_NONE = 0;
+    public static final int CONTAINER_CHEST = 1;
+    public static final int CONTAINER_ENDER_CHEST = 2;
+    public static final int CONTAINER_SHULKER_BOX = 3;
+
+    /**
+     * Temporary NBT marker applied to a dropped chest-shell stack so external compat
+     * (Building Bridges' variant-chest bridge) can identify a genuine shell drop
+     * during the same-tick {@code EntityJoinLevelEvent}, independent of drop order
+     * relative to cargo. Always stripped right after the entity joins the level
+     * ({@link #dropShell}) — never observable once this method returns, whether or
+     * not anything consumed it.
+     */
+    public static final String CONTAINER_SHELL_MARKER = "CapybaraContainerShell";
+
+    public static final EntityDataAccessor<Integer> CONTAINER_TYPE =
+            SynchedEntityData.defineId(Capybara.class, EntityDataSerializers.INT);
+    public static final EntityDataAccessor<Integer> CHEST_COUNT =
+            SynchedEntityData.defineId(Capybara.class, EntityDataSerializers.INT);
+    // DyeColor#getId() ordinal, or -1 for the undyed shulker box
+    public static final EntityDataAccessor<Integer> SHULKER_COLOR =
+            SynchedEntityData.defineId(Capybara.class, EntityDataSerializers.INT);
+    // The equipped armour as a full stack (durability + colour NBT included) so the
+    // renderer can read crack level / variant straight from the synced data. The
+    // ITEM_STACK serializer ships NBT for damageable items, and ItemStack has identity
+    // equals — so always set a NEW copy after mutating, never mutate the stored stack.
+    public static final EntityDataAccessor<ItemStack> ARMOR_ITEM =
+            SynchedEntityData.defineId(Capybara.class, EntityDataSerializers.ITEM_STACK);
+    public static final EntityDataAccessor<Boolean> SADDLED =
+            SynchedEntityData.defineId(Capybara.class, EntityDataSerializers.BOOLEAN);
+
+    protected SimpleContainer inventory;
+
+    // How long (in ticks) a dismount of this capybara's rider is vetoed
+    // (CapybaraMountEvents) right after a Shift+click mount — see the comment on
+    // the startRiding() call in mobInteract for why this exists.
+    private static final int MOUNT_GRACE_TICKS = 15;
+    private int mountGraceTicks;
+
+    public Capybara(EntityType<? extends TamableAnimal> entityType, Level level) {
+        super(entityType, level);
+    }
+
+    @Override
+    protected void registerGoals() {
+        this.goalSelector.addGoal(1, new PanicGoal(this, 2.0d));
+        this.goalSelector.addGoal(2, new SitWhenOrderedToGoal(this));
+        this.goalSelector.addGoal(3, new BreedGoal(this, 1.0d));
+        // 1.20.1 TemptGoal takes Ingredient, not Predicate<ItemStack>
+        this.goalSelector.addGoal(4, new TemptGoal(this, 1.25d, Ingredient.of(CapybaraTags.CAPYBARA_FOOD), false));
+        this.goalSelector.addGoal(5, new FollowParentGoal(this, 1.25d));
+        this.goalSelector.addGoal(6, new CapybaraFollowOwnerGoal(this, 1.0d, 10.0f, 2.0f, false, 24.0f));
+        this.goalSelector.addGoal(7, new RandomStrollGoal(this, 1.0d));
+        this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 6.0f));
+        this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
+        this.goalSelector.addGoal(9, new CapybaraAnimalAttractionGoal(this));
+    }
+
+    // 1.20.1 uses no-arg defineSynchedData; entityData.define() called directly
+    @Override
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(CONTAINER_TYPE, CONTAINER_NONE);
+        this.entityData.define(CHEST_COUNT, 0);
+        this.entityData.define(SHULKER_COLOR, -1);
+        this.entityData.define(ARMOR_ITEM, ItemStack.EMPTY);
+        this.entityData.define(SADDLED, false);
+    }
+
+    public static AttributeSupplier.Builder createAttributes() {
+        return Mob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, 14.0d)
+                .add(Attributes.MOVEMENT_SPEED, 0.2d);
+    }
+
+    public static boolean checkCapybaraSpawnRules(
+            EntityType<? extends Animal> animal, LevelAccessor level, MobSpawnType spawnType, BlockPos pos, RandomSource random
+    ) {
+        return level.getBlockState(pos.below()).is(CapybaraTags.CAPYBARAS_SPAWN_ON) && isBrightEnoughToSpawn(level, pos);
+    }
+
+    @Override
+    protected float getBlockSpeedFactor() {
+        return 0.65f;
+    }
+
+    @Override
+    public boolean isFood(ItemStack itemStack) {
+        return itemStack.is(CapybaraTags.CAPYBARA_FOOD);
+    }
+
+    @Override
+    protected SoundEvent getAmbientSound() {
+        return SoundRegistry.CAPYBARA_AMBIENT.get();
+    }
+
+    @Override
+    protected SoundEvent getHurtSound(DamageSource damageSource) {
+        return SoundRegistry.CAPYBARA_HURT.get();
+    }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return SoundRegistry.CAPYBARA_DEATH.get();
+    }
+
+    @Override
+    protected void playStepSound(BlockPos pos, BlockState state) {
+        this.playSound(SoundEvents.COW_STEP, 0.15f, 1.0f);
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (isInvulnerableTo(source)) {
+            return false;
+        } else {
+            Entity entity = source.getEntity();
+            this.setOrderedToSit(false);
+            if (entity != null && !(entity instanceof Player) && !(entity instanceof AbstractArrow)) {
+                amount = (amount + 1.0f) / 2.0f;
+            }
+            return super.hurt(source, amount);
+        }
+    }
+
+    /**
+     * Vanilla 1.20.5 wolf-armor protection model: equipped armour absorbs 100% of any
+     * damage that doesn't bypass it, taking the amount as durability loss instead —
+     * the capybara itself takes nothing until the armour breaks. Interception happens
+     * here (not in {@link #hurt}) so it runs exactly once per applied damage event,
+     * after invulnerability/owner checks and the capybara's damage-halving quirk.
+     */
+    @Override
+    protected void actuallyHurt(DamageSource source, float amount) {
+        if (this.level().isClientSide || !canArmorAbsorb(source)) {
+            super.actuallyHurt(source, amount);
+            return;
+        }
+        ItemStack armor = getArmorItem().copy();
+        ArmorCrackiness before = ArmorCrackiness.of(armor);
+        // Plain ceil, vanilla wolf parity: a 0-damage hit (e.g. snowball) is absorbed
+        // without costing durability.
+        armor.hurtAndBreak(Mth.ceil(amount), this, c -> { });
+        this.playSound(SoundEvents.TURTLE_EGG_CRACK, 0.8f, 0.8f + this.random.nextFloat() * 0.4f);
+        if (armor.isEmpty()) {
+            breakArmor();
+        } else {
+            setArmorItem(armor);
+            if (ArmorCrackiness.of(armor) != before) {
+                this.playSound(SoundEvents.TURTLE_EGG_BREAK, 0.9f, 0.9f + this.random.nextFloat() * 0.2f);
+            }
+        }
+    }
+
+    private boolean canArmorAbsorb(DamageSource source) {
+        return hasArmor() && !source.is(CapybaraTags.BYPASSES_CAPYBARA_ARMOR);
+    }
+
+    private void breakArmor() {
+        ItemStack broken = getArmorItem();
+        setArmorItem(ItemStack.EMPTY);
+        this.playSound(SoundEvents.ITEM_BREAK, 1.0f, 1.0f);
+        if (this.level() instanceof ServerLevel serverLevel) {
+            serverLevel.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, broken),
+                    getX(), getY(0.6), getZ(), 12, 0.2, 0.2, 0.2, 0.05);
+        }
+    }
+
+    public ItemStack getArmorItem() {
+        return entityData.get(ARMOR_ITEM);
+    }
+
+    public void setArmorItem(ItemStack stack) {
+        entityData.set(ARMOR_ITEM, stack);
+    }
+
+    public boolean hasArmor() {
+        return getArmorItem().getItem() instanceof CapybaraArmorItem;
+    }
+
+    @Override
+    public boolean isSaddled() {
+        return entityData.get(SADDLED);
+    }
+
+    public void setSaddled(boolean saddled) {
+        entityData.set(SADDLED, saddled);
+    }
+
+    @Override
+    public boolean isSaddleable() {
+        return this.isAlive() && this.isTame() && !this.isBaby();
+    }
+
+    @Override
+    public void equipSaddle(@Nullable SoundSource soundSource) {
+        setSaddled(true);
+        if (soundSource != null) {
+            this.playSound(SoundEvents.PIG_SADDLE, 0.5f, 1.0f);
+        }
+    }
+
+    @Override
+    public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        Item item = stack.getItem();
+
+        // Match vanilla tameable interaction prediction. Returning PASS for these
+        // on the client prevents the interaction packet from reaching the server,
+        // which made server-only commands and armour equipping appear inert.
+        if (this.level().isClientSide) {
+            boolean canInteract = this.isTame()
+                    || stack.is(CapybaraTags.CAPYBARA_FOOD) && !this.isTame();
+            return canInteract ? InteractionResult.CONSUME : super.mobInteract(player, hand);
+        }
+
+        // Heal tamed capybara with food
+        if (this.isTame() && this.isFood(stack) && this.getHealth() < this.getMaxHealth()) {
+            if (!player.getAbilities().instabuild) stack.shrink(1);
+            FoodProperties food = item.getFoodProperties();
+            this.heal(food != null ? food.getNutrition() : 2);
+            return InteractionResult.SUCCESS;
+        }
+
+        // Try to tame with capybara food
+        if (stack.is(CapybaraTags.CAPYBARA_FOOD) && !isTame()) {
+            if (this.random.nextInt(3) == 0 && !ForgeEventFactory.onAnimalTame(this, player)) {
+                this.tame(player);
+                this.navigation.stop();
+                this.setTarget(null);
+                this.setOrderedToSit(true);
+                this.level().broadcastEntityEvent(this, (byte) 7);
+            } else {
+                this.level().broadcastEntityEvent(this, (byte) 6);
+            }
+            if (!player.getAbilities().instabuild) stack.shrink(1);
+            return InteractionResult.SUCCESS;
+        }
+
+        if (this.isTame() && !this.isBaby()) {
+            // Shears: container removal keeps its pre-armour priority; a second
+            // use sheds the armour, and a third (or an otherwise bare capybara)
+            // sheds the saddle, wolf-style — one piece at a time.
+            if (item == Items.SHEARS) {
+                if (getContainerType() != CONTAINER_NONE) {
+                    removeContainer(player, stack, hand);
+                    return InteractionResult.SUCCESS;
+                }
+                if (hasArmor() && this.isOwnedBy(player)) {
+                    removeArmor(player, stack, hand);
+                    return InteractionResult.SUCCESS;
+                }
+                if (isSaddled() && this.isOwnedBy(player)) {
+                    removeSaddle(player, stack, hand);
+                    return InteractionResult.SUCCESS;
+                }
+            }
+
+            // Capybara armour: owner-only, one piece at a time (shear it off to swap),
+            // mirroring wolf armour. Non-owners and an already-armoured capybara fall
+            // through to the remaining interactions (ultimately a no-op PASS).
+            if (item instanceof CapybaraArmorItem && this.isOwnedBy(player) && !hasArmor()) {
+                equipArmor(player, stack);
+                return InteractionResult.SUCCESS;
+            }
+
+            // Bricks repair armour in standalone 1.20.1; an available armadillo-scute
+            // tag replaces bricks when a vanilla backport or another mod supplies it.
+            // Undamaged armour consumes nothing (falls through).
+            if (CapybaraArmorItem.isRepairMaterial(stack) && hasArmor() && this.isOwnedBy(player)
+                    && getArmorItem().isDamaged()) {
+                repairArmor(player, stack);
+                return InteractionResult.SUCCESS;
+            }
+
+            // Saddle in hand: equip it. Mounting itself never requires a saddle — this
+            // only gates whether a rider can steer (see getControllingPassenger()).
+            if (stack.is(Items.SADDLE) && isSaddleable() && !isSaddled() && this.isOwnedBy(player)) {
+                equipSaddle(player, stack);
+                return InteractionResult.SUCCESS;
+            }
+
+            // Chest / ender chest / shulker box in hand: equip it (a capybara already
+            // being ridden can't have a container attached, and vice versa)
+            if (!this.isVehicle() && equipContainer(player, stack)) {
+                return InteractionResult.SUCCESS;
+            }
+
+            // Preserve breeding, baby growth, leads, spawn eggs, and other vanilla
+            // mob interactions before applying Capybara command/riding fallbacks.
+            InteractionResult interactionResult = super.mobInteract(player, hand);
+            if (interactionResult.consumesAction()) {
+                return interactionResult;
+            }
+
+            // A recognized management item that cannot currently act should remain
+            // a no-op instead of unexpectedly commanding or mounting the capybara.
+            if (isConflictingInteractionItem(stack)) {
+                return interactionResult;
+            }
+
+            // Only the owner can command or ride a tamed capybara.
+            if (!this.isOwnedBy(player)) {
+                return interactionResult;
+            }
+
+            // Shift-use opens fitted storage; an unladen capybara is mounted.
+            if (player.isCrouching()) {
+                if (getContainerType() != CONTAINER_NONE) {
+                    player.openMenu(this);
+                    return InteractionResult.SUCCESS;
+                }
+                if (!this.isVehicle()) {
+                    this.setOrderedToSit(false);
+                    // Entity#canRide() refuses to mount a sneaking player (it's the
+                    // same isShiftKeyDown() flag vanilla's own Player#rideTick() reads
+                    // to auto-dismount), and our mount gesture requires sneaking to
+                    // trigger at all — so the plain startRiding() call always failed
+                    // silently. Force past that gate. Clearing the flag alone isn't
+                    // enough in practice — establishing the vehicle link appears to
+                    // make the client re-report the still-held sneak key as a fresh
+                    // press, re-setting the server's flag right back to true — so also
+                    // open a short grace window (see tick()/isInMountGracePeriod())
+                    // during which CapybaraMountEvents vetoes any dismount of this
+                    // rider outright, regardless of how many times the flag flips.
+                    if (player.startRiding(this, true)) {
+                        player.setShiftKeyDown(false);
+                        this.mountGraceTicks = MOUNT_GRACE_TICKS;
+                    }
+                    return InteractionResult.SUCCESS;
+                }
+                return interactionResult;
+            }
+
+            // A laden capybara's Shift+RMB is claimed by opening its storage (above),
+            // so it has no other path to the Shift-mount gesture — plain click mounts
+            // it instead. Not crouching here, so canRide()'s sneak-gate isn't in play:
+            // no force/grace-period hack needed, unlike the Shift-mount branch above.
+            if (getContainerType() != CONTAINER_NONE && !this.isVehicle()) {
+                this.setOrderedToSit(false);
+                player.startRiding(this);
+                return InteractionResult.SUCCESS;
+            }
+
+            // Normal use — empty hand or any otherwise non-interactive held item —
+            // commands sit/stand, vanilla tamed-animal style.
+            toggleOrderedSit();
+            return InteractionResult.SUCCESS;
+        }
+        return super.mobInteract(player, hand);
+    }
+
+    private boolean isConflictingInteractionItem(ItemStack stack) {
+        Item item = stack.getItem();
+        return stack.is(CapybaraTags.CAPYBARA_FOOD)
+                || item instanceof CapybaraArmorItem
+                || item == Items.SHEARS
+                || item == Items.SADDLE
+                || CapybaraArmorItem.isRepairMaterial(stack)
+                || item == Items.NAME_TAG
+                || isContainerItem(item);
+    }
+
+    private static boolean isContainerItem(Item item) {
+        return item == Items.CHEST
+                || item == Items.ENDER_CHEST
+                || item instanceof BlockItem blockItem && blockItem.getBlock() instanceof ShulkerBoxBlock;
+    }
+
+    private void toggleOrderedSit() {
+        this.setOrderedToSit(!this.isOrderedToSit());
+        this.jumping = false;
+        this.navigation.stop();
+        this.setTarget(null);
+    }
+
+    /**
+     * Consumes a held chest/ender chest/shulker box and equips it, or upgrades an
+     * equipped single chest to a double chest. Holding a container of a different
+     * category than the equipped one (or a different-colored shulker box) first
+     * drops the old container + its contents, then equips the new one — a swap.
+     * Returns false if the held item or current container state doesn't allow it
+     * (caller falls through to other behavior).
+     */
+    private boolean equipContainer(Player player, ItemStack stack) {
+        Item item = stack.getItem();
+
+        if (shouldSwapContainer(item)) {
+            dropAndClearContainer(); // container is NONE afterwards; the chain below re-equips
+        }
+
+        if (item == Items.CHEST && getContainerType() == CONTAINER_NONE) {
+            setContainerType(CONTAINER_CHEST);
+            setChestCount(1);
+            createInventory();
+        } else if (item == Items.CHEST && getContainerType() == CONTAINER_CHEST && getChestCount() == 1) {
+            setChestCount(2);
+            createInventory();
+        } else if (item == Items.ENDER_CHEST && getContainerType() == CONTAINER_NONE) {
+            setContainerType(CONTAINER_ENDER_CHEST);
+        } else if (getContainerType() == CONTAINER_NONE && item instanceof BlockItem blockItem
+                && blockItem.getBlock() instanceof ShulkerBoxBlock) {
+            setContainerType(CONTAINER_SHULKER_BOX);
+            DyeColor color = ShulkerBoxBlock.getColorFromItem(item);
+            setShulkerColor(color == null ? -1 : color.getId());
+            createInventory();
+            loadShulkerContents(stack);
+        } else {
+            return false;
+        }
+
+        if (!player.getAbilities().instabuild) stack.shrink(1);
+        this.playSound(SoundEvents.ARMOR_EQUIP_LEATHER, 1.0f, 1.0f);
+        return true;
+    }
+
+    /**
+     * True when the held container item should replace the equipped one: any
+     * cross-category exchange (chest ↔ ender chest ↔ shulker box) or a shulker box
+     * of a different color. Same-category chests are NOT a swap — they route to the
+     * double-chest upgrade — and an identical container is a no-op.
+     */
+    private boolean shouldSwapContainer(Item item) {
+        int type = getContainerType();
+        if (type == CONTAINER_NONE) return false;
+        if (item == Items.CHEST) {
+            return type == CONTAINER_ENDER_CHEST || type == CONTAINER_SHULKER_BOX;
+        }
+        if (item == Items.ENDER_CHEST) {
+            return type != CONTAINER_ENDER_CHEST;
+        }
+        if (item instanceof BlockItem blockItem && blockItem.getBlock() instanceof ShulkerBoxBlock) {
+            if (type != CONTAINER_SHULKER_BOX) return true;
+            DyeColor color = ShulkerBoxBlock.getColorFromItem(item);
+            return (color == null ? -1 : color.getId()) != getShulkerColor();
+        }
+        return false;
+    }
+
+    /**
+     * Drops the equipped container item(s) + inventory contents and resets all
+     * container state. Public so external compat (e.g. Building Bridges' variant
+     * chest bridge) can perform swaps through the same path.
+     */
+    public void dropAndClearContainer() {
+        dropContainerItem();
+        setContainerType(CONTAINER_NONE);
+        setChestCount(0);
+        setShulkerColor(-1);
+        this.inventory = null;
+    }
+
+    private void removeContainer(Player player, ItemStack shears, InteractionHand hand) {
+        dropAndClearContainer();
+        shears.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(hand));
+        this.playSound(SoundEvents.SHEEP_SHEAR, 1.0f, 1.0f);
+    }
+
+    private void equipArmor(Player player, ItemStack stack) {
+        setArmorItem(stack.copyWithCount(1));
+        if (!player.getAbilities().instabuild) stack.shrink(1);
+        this.playSound(SoundEvents.ARMOR_EQUIP_TURTLE, 1.0f, 1.0f);
+    }
+
+    private void removeArmor(Player player, ItemStack shears, InteractionHand hand) {
+        // Drop a copy first, then clear — durability + colour ride along in the stack NBT
+        this.spawnAtLocation(getArmorItem().copy());
+        setArmorItem(ItemStack.EMPTY);
+        shears.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(hand));
+        this.playSound(SoundEvents.SHEEP_SHEAR, 1.0f, 1.0f);
+    }
+
+    private void repairArmor(Player player, ItemStack repairMaterial) {
+        ItemStack repaired = getArmorItem().copy();
+        repaired.setDamageValue(Math.max(0, repaired.getDamageValue() - CapybaraArmorItem.REPAIR_PER_USE));
+        setArmorItem(repaired);
+        if (!player.getAbilities().instabuild) repairMaterial.shrink(1);
+        this.playSound(SoundEvents.ARMOR_EQUIP_TURTLE, 1.0f, 1.0f);
+    }
+
+    private void equipSaddle(Player player, ItemStack stack) {
+        equipSaddle(SoundSource.NEUTRAL);
+        if (!player.getAbilities().instabuild) stack.shrink(1);
+        // Mount gesture differs depending on whether storage is fitted (that always
+        // claims Shift+RMB), so the hint reflects whichever gesture actually applies.
+        Component hint = getContainerType() != CONTAINER_NONE
+                ? Component.translatable("entity.capybara_uam.capybara.mount_hint.laden")
+                : Component.translatable("entity.capybara_uam.capybara.mount_hint.unladen");
+        player.displayClientMessage(hint, true);
+    }
+
+    private void removeSaddle(Player player, ItemStack shears, InteractionHand hand) {
+        this.spawnAtLocation(new ItemStack(Items.SADDLE));
+        setSaddled(false);
+        shears.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(hand));
+        this.playSound(SoundEvents.SHEEP_SHEAR, 1.0f, 1.0f);
+    }
+
+    private void dropContainerItem() {
+        switch (getContainerType()) {
+            case CONTAINER_CHEST -> {
+                for (int c = 0; c < getChestCount(); c++) dropShell(Items.CHEST);
+                dropInventoryContents();
+            }
+            case CONTAINER_ENDER_CHEST -> this.spawnAtLocation(Items.ENDER_CHEST);
+            case CONTAINER_SHULKER_BOX -> this.spawnAtLocation(buildShulkerItemStack());
+            default -> {
+            }
+        }
+    }
+
+    /**
+     * Drops a single chest-shell item, marked with {@link #CONTAINER_SHELL_MARKER}
+     * for the duration of the drop so external compat can distinguish it from cargo
+     * that happens to also be a plain chest. The marker is applied before the entity
+     * joins the level (so it's visible to same-tick {@code EntityJoinLevelEvent}
+     * listeners) and stripped immediately after {@link #spawnAtLocation} returns —
+     * by then any listener has already run synchronously, so this is safe whether or
+     * not anything consumed the marker (including when Building Bridges isn't loaded
+     * at all).
+     */
+    private void dropShell(Item item) {
+        ItemStack shell = new ItemStack(item);
+        shell.getOrCreateTag().putBoolean(CONTAINER_SHELL_MARKER, true);
+        ItemEntity dropped = this.spawnAtLocation(shell);
+        if (dropped != null) {
+            ItemStack stack = dropped.getItem();
+            CompoundTag tag = stack.getTag();
+            if (tag != null) {
+                tag.remove(CONTAINER_SHELL_MARKER);
+                if (tag.isEmpty()) stack.setTag(null);
+            }
+        }
+    }
+
+    private void dropInventoryContents() {
+        if (this.inventory != null) {
+            for (int i = 0; i < this.inventory.getContainerSize(); i++) {
+                ItemStack stack = this.inventory.getItem(i);
+                if (!stack.isEmpty()) this.spawnAtLocation(stack);
+            }
+        }
+    }
+
+    private void loadShulkerContents(ItemStack shulkerStack) {
+        CompoundTag blockEntityTag = BlockItem.getBlockEntityData(shulkerStack);
+        if (blockEntityTag != null && this.inventory != null) {
+            NonNullList<ItemStack> items = NonNullList.withSize(this.inventory.getContainerSize(), ItemStack.EMPTY);
+            ContainerHelper.loadAllItems(blockEntityTag, items);
+            for (int i = 0; i < items.size(); i++) this.inventory.setItem(i, items.get(i));
+        }
+    }
+
+    private ItemStack buildShulkerItemStack() {
+        int colorId = getShulkerColor();
+        Block block = ShulkerBoxBlock.getBlockByColor(colorId < 0 ? null : DyeColor.byId(colorId));
+        ItemStack stack = new ItemStack(block);
+        if (this.inventory != null) {
+            NonNullList<ItemStack> items = NonNullList.withSize(this.inventory.getContainerSize(), ItemStack.EMPTY);
+            boolean hasItems = false;
+            for (int i = 0; i < items.size(); i++) {
+                ItemStack slot = this.inventory.getItem(i);
+                items.set(i, slot);
+                if (!slot.isEmpty()) hasItems = true;
+            }
+            if (hasItems) {
+                CompoundTag blockEntityTag = new CompoundTag();
+                ContainerHelper.saveAllItems(blockEntityTag, items);
+                BlockItem.setBlockEntityData(stack, BlockEntityType.SHULKER_BOX, blockEntityTag);
+            }
+        }
+        return stack;
+    }
+
+    @Override
+    protected float getSoundVolume() {
+        return 0.4f;
+    }
+
+    @Override
+    public @Nullable AgeableMob getBreedOffspring(ServerLevel serverLevel, AgeableMob ageableMob) {
+        return EntityRegistry.CAPYBARA.get().create(serverLevel);
+    }
+
+    // getDimensions (not getDefaultDimensions) is the 1.20.1 method name
+    @Override
+    public EntityDimensions getDimensions(Pose pose) {
+        return isBaby() ? BABY_DIMENSIONS : super.getDimensions(pose);
+    }
+
+    @Nullable
+    @Override
+    public LivingEntity getControllingPassenger() {
+        Entity passenger = getFirstPassenger();
+        // Unsaddled: still rideable, just not steerable — same as vanilla Pig. This
+        // alone gates travel() (falls back to super.travel() when this is null) and
+        // canStandOnFluid's water-walk trick, no changes needed in either of those.
+        return isSaddled() && passenger instanceof Player player ? player : null;
+    }
+
+    @Override
+    public boolean canStandOnFluid(FluidState fluidState) {
+        // Only walk on the water surface while being steered by a rider — a riderless
+        // capybara keeps its normal floatStrider()-driven swimming/wading behavior.
+        return fluidState.is(FluidTags.WATER) && getControllingPassenger() != null;
+    }
+
+    /** See {@link com.temog.unnamedanimalmod.common.event.CapybaraMountEvents}. */
+    public boolean isInMountGracePeriod() {
+        return mountGraceTicks > 0;
+    }
+
+    /**
+     * Vanilla mounts (Pig, Horse, ...) only obey rider input because they override
+     * travel() themselves — LivingEntity has no generic "steer for me" behavior, so
+     * without this a mounted player just sits on an AI-driven capybara that ignores
+     * WASD entirely. The saddle gate lives in getControllingPassenger() (returns null
+     * when unsaddled), so an unsaddled ride falls straight through to super.travel().
+     */
+    @Override
+    public void travel(Vec3 travelVector) {
+        LivingEntity rider = getControllingPassenger();
+        if (!this.isAlive() || !this.isVehicle() || rider == null) {
+            super.travel(travelVector);
+            return;
+        }
+
+        this.setYRot(rider.getYRot());
+        this.yRotO = this.getYRot();
+        this.setXRot(rider.getXRot() * 0.5f);
+        this.setRot(this.getYRot(), this.getXRot());
+        this.yBodyRot = this.getYRot();
+        this.yHeadRot = this.yBodyRot;
+
+        float strafe = rider.xxa * 0.5f;
+        float forward = rider.zza;
+        if (this.isControlledByLocalInstance()) {
+            this.setSpeed((float) this.getAttributeValue(Attributes.MOVEMENT_SPEED));
+            super.travel(new Vec3(strafe, travelVector.y, forward));
+        } else {
+            this.setDeltaMovement(Vec3.ZERO);
+        }
+        this.calculateEntityAnimation(false);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        floatStrider();
+        checkInsideBlocks();
+
+        if (mountGraceTicks > 0) {
+            mountGraceTicks--;
+        }
+
+        if (CapybaraConfig.capybaraAttractionGoal && getPassengers().isEmpty()) {
+            for (Entity e : level().getEntities(this, getBoundingBox().inflate(0.5))) {
+                if (e instanceof Mob mob
+                        && mob.getBbWidth() <= 0.75f
+                        && mob.getBbHeight() <= 0.75f
+                        && !this.isBaby()
+                        && mob.getType().getCategory() != MobCategory.WATER_CREATURE
+                        && !isInWater()) {
+                    mob.startRiding(this);
+                }
+            }
+        } else if (isInWater()) {
+            // A ridden player steers through water like a strider over lava; only the
+            // passively auto-attracted small mobs get shaken off when it goes for a swim.
+            for (Entity passenger : new ArrayList<>(getPassengers())) {
+                if (!(passenger instanceof Player)) {
+                    passenger.stopRiding();
+                }
+            }
+        }
+    }
+
+    @Override
+    protected PathNavigation createNavigation(Level level) {
+        return new WaterPathNavigator(this, level);
+    }
+
+    private void floatStrider() {
+        if (this.isUnderWater()) {
+            CollisionContext shapeContext = CollisionContext.of(this);
+            if (shapeContext.isAbove(LiquidBlock.STABLE_SHAPE, this.blockPosition(), true)
+                    && !this.level().getFluidState(this.blockPosition().above()).is(FluidTags.WATER)) {
+                this.setOnGround(true);
+            } else {
+                this.setDeltaMovement(this.getDeltaMovement().scale(0.5d).add(0.0d, 0.05d, 0.0d));
+            }
+        }
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag compound) {
+        super.addAdditionalSaveData(compound);
+        compound.putInt("ContainerType", getContainerType());
+        compound.putInt("Chests", getChestCount());
+        compound.putInt("ShulkerColor", getShulkerColor());
+        if (hasArmor()) {
+            compound.put("ArmorItem", getArmorItem().save(new CompoundTag()));
+        }
+        compound.putBoolean("Saddled", isSaddled());
+        if (this.inventory != null) {
+            ListTag listTag = new ListTag();
+            for (int i = 0; i < this.inventory.getContainerSize(); i++) {
+                ItemStack stack = this.inventory.getItem(i);
+                if (!stack.isEmpty()) {
+                    CompoundTag slotTag = new CompoundTag();
+                    slotTag.putByte("Slot", (byte) i);
+                    // 1.20.1: save(CompoundTag) — no registryAccess parameter
+                    stack.save(slotTag);
+                    listTag.add(slotTag);
+                }
+            }
+            compound.put("Items", listTag);
+        }
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag compound) {
+        super.readAdditionalSaveData(compound);
+        setContainerType(compound.getInt("ContainerType"));
+        setChestCount(compound.getInt("Chests"));
+        setShulkerColor(compound.contains("ShulkerColor") ? compound.getInt("ShulkerColor") : -1);
+        if (compound.contains("ArmorItem", 10)) {
+            ItemStack armor = ItemStack.of(compound.getCompound("ArmorItem"));
+            if (armor.getItem() instanceof CapybaraArmorItem) {
+                setArmorItem(armor);
+            } else {
+                // Unknown/removed item id (e.g. a mod downgrade): drop the data quietly
+                // instead of crashing the load or rendering garbage.
+                CapybaraUAM.LOGGER.warn("Discarding invalid capybara armour data: {}", compound.get("ArmorItem"));
+                setArmorItem(ItemStack.EMPTY);
+            }
+        }
+        setSaddled(compound.getBoolean("Saddled"));
+        this.createInventory();
+        if (this.inventory != null) {
+            ListTag listTag = compound.getList("Items", 10);
+            for (int i = 0; i < listTag.size(); i++) {
+                CompoundTag slotTag = listTag.getCompound(i);
+                int slot = slotTag.getByte("Slot") & 255;
+                if (slot < this.inventory.getContainerSize()) {
+                    // 1.20.1: ItemStack.of(CompoundTag) — no registryAccess / Optional
+                    this.inventory.setItem(slot, ItemStack.of(slotTag));
+                }
+            }
+        }
+    }
+
+    @Override
+    public AbstractContainerMenu createMenu(int id, Inventory inv, Player player) {
+        if (getContainerType() == CONTAINER_ENDER_CHEST) {
+            return ChestMenu.threeRows(id, inv, player.getEnderChestInventory());
+        }
+        if (inventory == null) return null;
+        return inventory.getContainerSize() < 54
+                ? ChestMenu.threeRows(id, inv, inventory)
+                : ChestMenu.sixRows(id, inv, inventory);
+    }
+
+    public int getContainerType() {
+        return entityData.get(CONTAINER_TYPE);
+    }
+
+    public void setContainerType(int type) {
+        entityData.set(CONTAINER_TYPE, type);
+    }
+
+    public int getChestCount() {
+        return entityData.get(CHEST_COUNT);
+    }
+
+    public void setChestCount(int chests) {
+        entityData.set(CHEST_COUNT, chests);
+    }
+
+    public int getShulkerColor() {
+        return entityData.get(SHULKER_COLOR);
+    }
+
+    public void setShulkerColor(int color) {
+        entityData.set(SHULKER_COLOR, color);
+    }
+
+    protected void createInventory() {
+        if (getContainerType() != CONTAINER_CHEST && getContainerType() != CONTAINER_SHULKER_BOX) {
+            this.inventory = null;
+            return;
+        }
+        SimpleContainer old = this.inventory;
+        int size = getContainerType() == CONTAINER_CHEST && getChestCount() == 2 ? 54 : 27;
+        this.inventory = new SimpleContainer(size);
+        if (old != null) {
+            int copySize = Math.min(old.getContainerSize(), this.inventory.getContainerSize());
+            for (int i = 0; i < copySize; i++) {
+                ItemStack stack = old.getItem(i);
+                if (!stack.isEmpty()) this.inventory.setItem(i, stack.copy());
+            }
+        }
+    }
+
+    @Override
+    protected void dropEquipment() {
+        super.dropEquipment();
+        if (getContainerType() != CONTAINER_NONE && !this.level().isClientSide()) {
+            dropContainerItem();
+        }
+        // Wolf parity: armour always drops on death, whatever the cause
+        if (hasArmor() && !this.level().isClientSide()) {
+            this.spawnAtLocation(getArmorItem().copy());
+            setArmorItem(ItemStack.EMPTY);
+        }
+        if (isSaddled() && !this.level().isClientSide()) {
+            this.spawnAtLocation(new ItemStack(Items.SADDLE));
+            setSaddled(false);
+        }
+    }
+
+    static class WaterPathNavigator extends GroundPathNavigation {
+        public WaterPathNavigator(Mob mob, Level level) {
+            super(mob, level);
+        }
+
+        @Override
+        protected PathFinder createPathFinder(int maxVisitedNodes) {
+            this.nodeEvaluator = new WalkNodeEvaluator();
+            return new PathFinder(this.nodeEvaluator, maxVisitedNodes);
+        }
+
+        // BlockPathTypes in 1.20.1 — renamed to PathType in 1.21
+        @Override
+        protected boolean hasValidPathType(BlockPathTypes pathType) {
+            return pathType == BlockPathTypes.WATER || super.hasValidPathType(pathType);
+        }
+
+        @Override
+        public boolean isStableDestination(BlockPos pos) {
+            return this.level.getBlockState(pos).is(Blocks.WATER) || super.isStableDestination(pos);
+        }
+    }
+}
