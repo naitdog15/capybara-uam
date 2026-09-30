@@ -13,6 +13,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
@@ -67,6 +70,7 @@ import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraftforge.event.ForgeEventFactory;
+import net.minecraftforge.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -106,6 +110,10 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
     public static final EntityDataAccessor<Boolean> SADDLED =
             SynchedEntityData.defineId(Capybara.class, EntityDataSerializers.BOOLEAN);
 
+    // Rare albino variant: natural spawn in mangrove swamps (Vanilla Backport loaded) or swamps (not loaded), see finalizeSpawn
+    public static final EntityDataAccessor<Boolean> ALBINO =
+            SynchedEntityData.defineId(Capybara.class, EntityDataSerializers.BOOLEAN);
+
     protected SimpleContainer inventory;
 
     // How long (in ticks) a dismount of this capybara's rider is vetoed
@@ -142,6 +150,41 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
         this.entityData.define(SHULKER_COLOR, -1);
         this.entityData.define(ARMOR_ITEM, ItemStack.EMPTY);
         this.entityData.define(SADDLED, false);
+        this.entityData.define(ALBINO, false);
+    }
+
+    public boolean isAlbino() {
+        return entityData.get(ALBINO);
+    }
+
+    public void setAlbino(boolean albino) {
+        entityData.set(ALBINO, albino);
+    }
+
+    // Lazily cached: ModList is populated long before any spawning happens
+    private static Boolean vanillaBackportLoaded;
+
+    private static boolean isVanillaBackportLoaded() {
+        if (vanillaBackportLoaded == null) {
+            vanillaBackportLoaded = ModList.get().isLoaded("vanillabackport");
+        }
+        return vanillaBackportLoaded;
+    }
+
+    // Only natural/chunk-generation spawns can roll albino, and only in one biome: the
+    // mangrove swamp when Vanilla Backport is loaded, the regular swamp otherwise (matching
+    // the capybara biome modifiers). Spawn eggs, commands and other biomes never do
+    // ({Albino:1b} NBT still works via /summon).
+    @Nullable
+    @Override
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType spawnType,
+                                        @Nullable SpawnGroupData spawnData, @Nullable CompoundTag dataTag) {
+        if ((spawnType == MobSpawnType.NATURAL || spawnType == MobSpawnType.CHUNK_GENERATION)
+                && level.getBiome(this.blockPosition()).is(isVanillaBackportLoaded() ? Biomes.MANGROVE_SWAMP : Biomes.SWAMP)
+                && this.random.nextInt(Math.max(1, CapybaraConfig.albinoSpawnChance)) == 0) {
+            setAlbino(true);
+        }
+        return super.finalizeSpawn(level, difficulty, spawnType, spawnData, dataTag);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -168,17 +211,17 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
 
     @Override
     protected SoundEvent getAmbientSound() {
-        return SoundRegistry.CAPYBARA_AMBIENT.get();
+        return isAlbino() ? SoundRegistry.CAPYBARA_ALBINO_AMBIENT.get() : SoundRegistry.CAPYBARA_AMBIENT.get();
     }
 
     @Override
     protected SoundEvent getHurtSound(DamageSource damageSource) {
-        return SoundRegistry.CAPYBARA_HURT.get();
+        return isAlbino() ? SoundRegistry.CAPYBARA_ALBINO_HURT.get() : SoundRegistry.CAPYBARA_HURT.get();
     }
 
     @Override
     protected SoundEvent getDeathSound() {
-        return SoundRegistry.CAPYBARA_DEATH.get();
+        return isAlbino() ? SoundRegistry.CAPYBARA_ALBINO_DEATH.get() : SoundRegistry.CAPYBARA_DEATH.get();
     }
 
     @Override
@@ -656,7 +699,12 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
 
     @Override
     public @Nullable AgeableMob getBreedOffspring(ServerLevel serverLevel, AgeableMob ageableMob) {
-        return EntityRegistry.CAPYBARA.get().create(serverLevel);
+        Capybara baby = EntityRegistry.CAPYBARA.get().create(serverLevel);
+        // Albino only breeds true: both parents must be albino
+        if (baby != null && this.isAlbino() && ageableMob instanceof Capybara mate && mate.isAlbino()) {
+            baby.setAlbino(true);
+        }
+        return baby;
     }
 
     // getDimensions (not getDefaultDimensions) is the 1.20.1 method name
@@ -779,6 +827,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
             compound.put("ArmorItem", getArmorItem().save(new CompoundTag()));
         }
         compound.putBoolean("Saddled", isSaddled());
+        compound.putBoolean("Albino", isAlbino());
         if (this.inventory != null) {
             ListTag listTag = new ListTag();
             for (int i = 0; i < this.inventory.getContainerSize(); i++) {
@@ -813,6 +862,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
             }
         }
         setSaddled(compound.getBoolean("Saddled"));
+        setAlbino(compound.getBoolean("Albino"));
         this.createInventory();
         if (this.inventory != null) {
             ListTag listTag = compound.getList("Items", 10);

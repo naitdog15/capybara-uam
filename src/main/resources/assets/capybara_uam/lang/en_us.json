@@ -4,6 +4,9 @@
   "entity.capybara_uam.capybara.mount_hint.unladen": "Shift + Right-Click to mount!",
   "item.capybara_uam.capybara_armor": "Capybara Armor",
   "item.capybara_uam.capybara_spawn_egg": "Capybara Spawn Egg",
+  "subtitle.capybara_uam.capybara.albino.ambient": "Albino Capybara whines",
+  "subtitle.capybara_uam.capybara.albino.death": "Albino Capybara dies",
+  "subtitle.capybara_uam.capybara.albino.hurt": "Albino Capybara cries",
   "subtitle.capybara_uam.capybara.ambient": "Capybara whines",
   "subtitle.capybara_uam.capybara.death": "Capybara dies",
   "subtitle.capybara_uam.capybara.hurt": "Capybara cries"

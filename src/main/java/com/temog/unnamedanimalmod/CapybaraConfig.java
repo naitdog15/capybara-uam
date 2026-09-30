@@ -10,6 +10,7 @@ import org.apache.commons.lang3.tuple.Pair;
 public class CapybaraConfig {
     public static int capybaraSpawnWeight;
     public static boolean capybaraAttractionGoal;
+    public static int albinoSpawnChance = 20;
 
     @SubscribeEvent
     public static void configLoad(ModConfigEvent event) {
@@ -32,6 +33,7 @@ public class CapybaraConfig {
 
         public final ForgeConfigSpec.IntValue capybaraSpawnWeight;
         public final ForgeConfigSpec.BooleanValue capybaraAttractionGoal;
+        public final ForgeConfigSpec.IntValue albinoSpawnChance;
 
         Common(ForgeConfigSpec.Builder builder) {
             builder.push("Capybara");
@@ -41,12 +43,16 @@ public class CapybaraConfig {
             capybaraAttractionGoal = builder
                     .comment("If other small animals will be attracted to and ride the Capybara")
                     .define("capybara_attraction_goal", true);
+            albinoSpawnChance = builder
+                    .comment("Chance of a naturally spawned Capybara being albino, as 1 in N (20 = 5%). Albinos roll in Mangrove Swamps if Vanilla Backport is loaded, otherwise in regular Swamps")
+                    .defineInRange("albino_spawn_chance", 20, 1, 100000);
             builder.pop();
         }
 
         public static void reload() {
             CapybaraConfig.capybaraSpawnWeight = INSTANCE.capybaraSpawnWeight.get();
             CapybaraConfig.capybaraAttractionGoal = INSTANCE.capybaraAttractionGoal.get();
+            CapybaraConfig.albinoSpawnChance = INSTANCE.albinoSpawnChance.get();
         }
     }
 }

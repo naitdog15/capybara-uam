@@ -21,4 +21,17 @@ public class SoundRegistry {
     public static final RegistryObject<SoundEvent> CAPYBARA_DEATH = SOUND_EVENTS.register(
             "capybara.death",
             () -> SoundEvent.createVariableRangeEvent(CapybaraUAM.rl("capybara.death")));
+
+    // Albino variant: same recordings as above, tweaked in sounds.json (no extra .ogg files)
+    public static final RegistryObject<SoundEvent> CAPYBARA_ALBINO_AMBIENT = SOUND_EVENTS.register(
+            "capybara.albino.ambient",
+            () -> SoundEvent.createVariableRangeEvent(CapybaraUAM.rl("capybara.albino.ambient")));
+
+    public static final RegistryObject<SoundEvent> CAPYBARA_ALBINO_HURT = SOUND_EVENTS.register(
+            "capybara.albino.hurt",
+            () -> SoundEvent.createVariableRangeEvent(CapybaraUAM.rl("capybara.albino.hurt")));
+
+    public static final RegistryObject<SoundEvent> CAPYBARA_ALBINO_DEATH = SOUND_EVENTS.register(
+            "capybara.albino.death",
+            () -> SoundEvent.createVariableRangeEvent(CapybaraUAM.rl("capybara.albino.death")));
 }

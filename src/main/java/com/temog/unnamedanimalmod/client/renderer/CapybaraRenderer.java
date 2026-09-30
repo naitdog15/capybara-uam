@@ -16,7 +16,8 @@ import java.util.Locale;
 
 public class CapybaraRenderer extends MobRenderer<Capybara, CapybaraModel> {
     private static final ResourceLocation TEXTURE = CapybaraUAM.rl("textures/entity/capybara.png");
-    private static final ResourceLocation MARIO   = CapybaraUAM.rl("textures/entity/mario.png");
+    private static final ResourceLocation ALBINO = CapybaraUAM.rl("textures/entity/capybara_albino.png");
+    private static final ResourceLocation MARIO  = CapybaraUAM.rl("textures/entity/mario.png");
 
     public CapybaraRenderer(EntityRendererProvider.Context context) {
         super(context, new CapybaraModel(context.bakeLayer(CapybaraUAMClient.CAPYBARA)), 0.5f);
@@ -32,7 +33,7 @@ public class CapybaraRenderer extends MobRenderer<Capybara, CapybaraModel> {
         if (entity.getName().getString().toLowerCase(Locale.ROOT).equals("mario")) {
             return MARIO;
         }
-        return TEXTURE;
+        return entity.isAlbino() ? ALBINO : TEXTURE;
     }
 
     @Override

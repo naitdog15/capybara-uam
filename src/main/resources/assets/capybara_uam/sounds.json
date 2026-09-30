@@ -17,5 +17,24 @@
     "sounds": [
       { "name": "capybara_uam:hurt" }
     ]
+  },
+  "capybara.albino.ambient": {
+    "subtitle": "subtitle.capybara_uam.capybara.albino.ambient",
+    "sounds": [
+      { "name": "capybara_uam:ambient_1", "pitch": 0.93, "volume": 0.9 },
+      { "name": "capybara_uam:ambient_2", "pitch": 0.92, "volume": 0.9 }
+    ]
+  },
+  "capybara.albino.death": {
+    "subtitle": "subtitle.capybara_uam.capybara.albino.death",
+    "sounds": [
+      { "name": "capybara_uam:death", "pitch": 0.88 }
+    ]
+  },
+  "capybara.albino.hurt": {
+    "subtitle": "subtitle.capybara_uam.capybara.albino.hurt",
+    "sounds": [
+      { "name": "capybara_uam:hurt", "pitch": 0.93 }
+    ]
   }
 }
