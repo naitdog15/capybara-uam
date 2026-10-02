@@ -4,6 +4,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -15,6 +16,13 @@ public class CapybaraTags {
             ItemTags.create(CapybaraUAM.rl("armadillo_scutes"));
     public static final TagKey<Block> CAPYBARAS_SPAWN_ON =
             BlockTags.create(CapybaraUAM.rl("capybaras_spawn_on"));
+    // Entity types that never snap onto a capybara, whatever their size
+    public static final TagKey<EntityType<?>> CANNOT_RIDE_CAPYBARA =
+            TagKey.create(Registries.ENTITY_TYPE, CapybaraUAM.rl("cannot_ride_capybara"));
+    // Modded flyers the auto-detection (FlyingAnimal / flying move control / bat) misses:
+    // they sit lower on the back and drop their flying pose while riding
+    public static final TagKey<EntityType<?>> RESTS_ON_CAPYBARA_BACK =
+            TagKey.create(Registries.ENTITY_TYPE, CapybaraUAM.rl("rests_on_capybara_back"));
     // 1.20.1 stand-in for vanilla 1.20.5's minecraft:bypasses_wolf_armor
     public static final TagKey<DamageType> BYPASSES_CAPYBARA_ARMOR =
             TagKey.create(Registries.DAMAGE_TYPE, CapybaraUAM.rl("bypasses_capybara_armor"));

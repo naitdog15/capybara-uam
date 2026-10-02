@@ -2,7 +2,9 @@ package com.temog.unnamedanimalmod.common.event;
 
 import com.temog.unnamedanimalmod.CapybaraUAM;
 import com.temog.unnamedanimalmod.common.entity.Capybara;
+import net.minecraft.world.entity.Mob;
 import net.minecraftforge.event.entity.EntityMountEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -27,6 +29,21 @@ public final class CapybaraMountEvents {
                 && event.getEntityBeingMounted() instanceof Capybara capybara
                 && capybara.isInMountGracePeriod()) {
             event.setCanceled(true);
+        }
+    }
+
+    /**
+     * Any mob leaving a capybara (hop-off, drowning guard, knocked off, config change)
+     * can't snap straight back on. LOW priority so a dismount vetoed above never counts.
+     */
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public static void onMobDismount(EntityMountEvent event) {
+        if (event.isDismounting()
+                && event.getEntityBeingMounted() instanceof Capybara
+                && event.getEntityMounting() instanceof Mob mob
+                && !mob.level().isClientSide) {
+            mob.getPersistentData().putLong(Capybara.REBOARD_TAG,
+                    mob.level().getGameTime() + Capybara.MOB_REBOARD_COOLDOWN);
         }
     }
 }

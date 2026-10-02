@@ -1,14 +1,14 @@
 package com.temog.unnamedanimalmod.common.entity.util.ai;
 
 import com.temog.unnamedanimalmod.CapybaraConfig;
+import com.temog.unnamedanimalmod.common.entity.Capybara;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.goal.Goal;
 
 public class CapybaraAnimalAttractionGoal extends Goal {
-    private final Mob entity;
+    private final Capybara entity;
 
-    public CapybaraAnimalAttractionGoal(Mob entity) {
+    public CapybaraAnimalAttractionGoal(Capybara entity) {
         this.entity = entity;
     }
 
@@ -26,13 +26,11 @@ public class CapybaraAnimalAttractionGoal extends Goal {
     public void start() {
         super.start();
         if (CapybaraConfig.capybaraAttractionGoal) {
+            // Same eligibility as the snap itself (size, cooldown, category), so only mobs
+            // that can actually board are drawn in
             for (Mob mob : entity.level().getEntitiesOfClass(Mob.class,
-                    entity.getBoundingBox().inflate(5),
-                    e -> e != entity && e.getVehicle() == null)) {
-                if (mob.getBbWidth() <= 0.75f && mob.getBbHeight() <= 0.75f) {
-                    if (mob instanceof TamableAnimal tamed && tamed.isOrderedToSit()) continue;
-                    mob.getNavigation().moveTo(entity, mob.getSpeed() + 0.4);
-                }
+                    entity.getBoundingBox().inflate(5), entity::canCarry)) {
+                mob.getNavigation().moveTo(entity, mob.getSpeed() + 0.4);
             }
         }
     }

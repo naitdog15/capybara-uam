@@ -69,6 +69,12 @@ import net.minecraft.world.level.pathfinder.PathFinder;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.entity.ai.control.FlyingMoveControl;
+import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
+import net.minecraft.world.entity.ambient.Bat;
+import net.minecraft.world.entity.animal.FlyingAnimal;
+import net.minecraft.world.phys.AABB;
+import net.minecraftforge.common.Tags;
 import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.fml.ModList;
 import org.jetbrains.annotations.Nullable;
@@ -114,6 +120,11 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
     public static final EntityDataAccessor<Boolean> ALBINO =
             SynchedEntityData.defineId(Capybara.class, EntityDataSerializers.BOOLEAN);
 
+    // True while the carried mob was airborne when it snapped on; synced because
+    // positionRider() runs on both sides
+    public static final EntityDataAccessor<Boolean> RIDER_FLYING =
+            SynchedEntityData.defineId(Capybara.class, EntityDataSerializers.BOOLEAN);
+
     protected SimpleContainer inventory;
 
     // How long (in ticks) a dismount of this capybara's rider is vetoed
@@ -121,6 +132,16 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
     // the startRiding() call in mobInteract for why this exists.
     private static final int MOUNT_GRACE_TICKS = 15;
     private int mountGraceTicks;
+
+    // Mob riding (FX-24a). BACK_HEIGHT is the model's back surface (~0.96) sunk a little,
+    // measured from the capybara's feet before the rider's own getMyRidingOffset() is added.
+    private static final double BACK_HEIGHT = 0.8d;
+    private static final double FLYER_SINK = 0.15d;
+    public static final int MOB_REBOARD_COOLDOWN = 600;
+    private static final int DISMOUNT_CHECK_INTERVAL = 20;
+    private static final int DISMOUNT_CAPY_ROLL = 10;
+    /** Persistent-data key (game time) before which a mob that left a capybara won't snap back on. */
+    public static final String REBOARD_TAG = "capybara_uam_reboard_at";
 
     public Capybara(EntityType<? extends TamableAnimal> entityType, Level level) {
         super(entityType, level);
@@ -151,6 +172,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
         this.entityData.define(ARMOR_ITEM, ItemStack.EMPTY);
         this.entityData.define(SADDLED, false);
         this.entityData.define(ALBINO, false);
+        this.entityData.define(RIDER_FLYING, false);
     }
 
     public boolean isAlbino() {
@@ -402,7 +424,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
 
             // Chest / ender chest / shulker box in hand: equip it (a capybara already
             // being ridden can't have a container attached, and vice versa)
-            if (!this.isVehicle() && equipContainer(player, stack)) {
+            if (!isRiddenByPlayer() && equipContainer(player, stack)) {
                 return InteractionResult.SUCCESS;
             }
 
@@ -430,8 +452,9 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
                     player.openMenu(this);
                     return InteractionResult.SUCCESS;
                 }
-                if (!this.isVehicle()) {
+                if (!isRiddenByPlayer()) {
                     this.setOrderedToSit(false);
+                    ejectMobPassengers(); // a carried mob makes room for its owner
                     // Entity#canRide() refuses to mount a sneaking player (it's the
                     // same isShiftKeyDown() flag vanilla's own Player#rideTick() reads
                     // to auto-dismount), and our mount gesture requires sneaking to
@@ -456,8 +479,9 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
             // so it has no other path to the Shift-mount gesture — plain click mounts
             // it instead. Not crouching here, so canRide()'s sneak-gate isn't in play:
             // no force/grace-period hack needed, unlike the Shift-mount branch above.
-            if (getContainerType() != CONTAINER_NONE && !this.isVehicle()) {
+            if (getContainerType() != CONTAINER_NONE && !isRiddenByPlayer()) {
                 this.setOrderedToSit(false);
+                ejectMobPassengers();
                 player.startRiding(this);
                 return InteractionResult.SUCCESS;
             }
@@ -778,26 +802,130 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
             mountGraceTicks--;
         }
 
-        if (CapybaraConfig.capybaraAttractionGoal && getPassengers().isEmpty()) {
-            for (Entity e : level().getEntities(this, getBoundingBox().inflate(0.5))) {
-                if (e instanceof Mob mob
-                        && mob.getBbWidth() <= 0.75f
-                        && mob.getBbHeight() <= 0.75f
-                        && !this.isBaby()
-                        && mob.getType().getCategory() != MobCategory.WATER_CREATURE
-                        && !isInWater()) {
-                    mob.startRiding(this);
-                }
-            }
-        } else if (isInWater()) {
-            // A ridden player steers through water like a strider over lava; only the
-            // passively auto-attracted small mobs get shaken off when it goes for a swim.
-            for (Entity passenger : new ArrayList<>(getPassengers())) {
-                if (!(passenger instanceof Player)) {
-                    passenger.stopRiding();
-                }
+        tickMobRiding();
+    }
+
+    /**
+     * Whether {@code mob} may snap onto this capybara's back. The size gate reads the
+     * mob's live hitbox (like Nekoma's nautilus shell cap), so baby versions of larger
+     * mobs qualify, but is relative to this capybara and scaled by
+     * {@link CapybaraConfig#mobRidingSizeRatio}.
+     */
+    public boolean canCarry(Mob mob) {
+        if (!CapybaraConfig.capybaraAttractionGoal || isBaby() || !isAlive() || isVehicle() || isInWater()) {
+            return false;
+        }
+        if (mob == this || !mob.isAlive() || mob.isPassenger() || mob.isVehicle() || mob.isLeashed()
+                || mob.getTarget() != null) {
+            return false;
+        }
+        if (mob instanceof TamableAnimal tamed && tamed.isOrderedToSit()) {
+            return false;
+        }
+        MobCategory category = mob.getType().getCategory();
+        if (category == MobCategory.WATER_CREATURE || category == MobCategory.WATER_AMBIENT
+                || category == MobCategory.UNDERGROUND_WATER_CREATURE) {
+            return false;
+        }
+        if (mob.getType().is(CapybaraTags.CANNOT_RIDE_CAPYBARA) || mob.getType().is(Tags.EntityTypes.BOSSES)) {
+            return false;
+        }
+        if (mob.level().getGameTime() < mob.getPersistentData().getLong(REBOARD_TAG)) {
+            return false;
+        }
+        AABB box = mob.getBoundingBox();
+        double ratio = CapybaraConfig.mobRidingSizeRatio;
+        return box.getXsize() <= getBbWidth() * ratio && box.getYsize() <= getBbHeight() * ratio;
+    }
+
+    /** A flyer that is in the air right now; one that has landed seats like any other mob. */
+    public static boolean isFlyingNow(Mob mob) {
+        if (!isFlyer(mob)) return false;
+        if (mob instanceof FlyingAnimal flyingAnimal) return flyingAnimal.isFlying();
+        if (mob instanceof Bat bat) return !bat.isResting();
+        return !mob.onGround();
+    }
+
+    private static boolean isFlyer(Mob mob) {
+        return mob.getType().is(CapybaraTags.RESTS_ON_CAPYBARA_BACK)
+                || mob instanceof FlyingAnimal || mob instanceof FlyingMob || mob instanceof Bat
+                || mob.getMoveControl() instanceof FlyingMoveControl
+                || mob.getNavigation() instanceof FlyingPathNavigation;
+    }
+
+    private boolean isRiddenByPlayer() {
+        return getFirstPassenger() instanceof Player;
+    }
+
+    private void ejectMobPassengers() {
+        for (Entity passenger : new ArrayList<>(getPassengers())) {
+            if (!(passenger instanceof Player)) {
+                passenger.stopRiding();
             }
         }
+    }
+
+    /** Server-side: snaps eligible mobs on, drops them in deep water, and rolls the rare hop-off. */
+    private void tickMobRiding() {
+        if (this.level().isClientSide) return;
+
+        if (!isVehicle()) {
+            if (entityData.get(RIDER_FLYING)) entityData.set(RIDER_FLYING, false);
+            if (tickCount % 5 != 0) return;
+            // Reach is wide sideways and tall upwards so hovering flyers get picked up too
+            AABB reach = getBoundingBox().inflate(0.5, 0, 0.5).expandTowards(0, 1.0, 0);
+            for (Mob mob : level().getEntitiesOfClass(Mob.class, reach, this::canCarry)) {
+                boolean flying = isFlyingNow(mob);
+                mob.getNavigation().stop();
+                if (mob.startRiding(this)) {
+                    entityData.set(RIDER_FLYING, flying);
+                    break;
+                }
+            }
+            return;
+        }
+
+        if (!(getFirstPassenger() instanceof Mob rider)) return;
+
+        if (!CapybaraConfig.capybaraAttractionGoal || rider.isEyeInFluid(FluidTags.WATER)) {
+            // Held through swimming, but never long enough to drown the rider
+            rider.stopRiding();
+            return;
+        }
+
+        if (tickCount % DISMOUNT_CHECK_INTERVAL == 0 && CapybaraConfig.mobDismountChance > 0
+                && isFreeToLetGo()
+                && this.random.nextInt(DISMOUNT_CAPY_ROLL) == 0
+                && rider.getRandom().nextInt(CapybaraConfig.mobDismountChance) == 0) {
+            rider.stopRiding();
+        }
+    }
+
+    /** True only while the capybara isn't busy with another task. */
+    private boolean isFreeToLetGo() {
+        return !isInLove() && !isInWater() && this.goalSelector.getRunningGoals().noneMatch(wrapped -> {
+            Goal goal = wrapped.getGoal();
+            return goal instanceof PanicGoal || goal instanceof BreedGoal || goal instanceof TemptGoal
+                    || goal instanceof FollowParentGoal || goal instanceof CapybaraFollowOwnerGoal;
+        });
+    }
+
+    /**
+     * Seats a mob rider on the back, lower for flyers, and pins it as "landed". Runs on
+     * both sides after the rider's own tick, so its onGround flag (which flap/hover
+     * animations read) can't be reset by the rider's AI/travel.
+     */
+    @Override
+    protected void positionRider(Entity passenger, MoveFunction moveFunction) {
+        if (!(passenger instanceof Mob mob) || !hasPassenger(passenger)) {
+            super.positionRider(passenger, moveFunction);
+            return;
+        }
+        double y = getY() + BACK_HEIGHT + mob.getMyRidingOffset() - (entityData.get(RIDER_FLYING) ? FLYER_SINK : 0.0d);
+        moveFunction.accept(mob, getX(), y, getZ());
+        mob.setYRot(this.yBodyRot);
+        mob.setOnGround(true);
+        mob.fallDistance = 0.0f;
     }
 
     @Override
