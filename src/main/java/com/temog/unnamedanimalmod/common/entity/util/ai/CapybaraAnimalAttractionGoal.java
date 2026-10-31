@@ -14,7 +14,7 @@ public class CapybaraAnimalAttractionGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        return entity.tickCount % 60 == 0 && entity.getPassengers().isEmpty();
+        return entity.tickCount % 60 < 2 && entity.getPassengers().isEmpty() && !entity.isBusy();
     }
 
     @Override

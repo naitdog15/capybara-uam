@@ -27,7 +27,7 @@ public class CapybaraSaddleLayer extends RenderLayer<Capybara, CapybaraModel> {
     public void render(PoseStack matrices, MultiBufferSource vertexConsumers, int light, Capybara entity,
                        float limbAngle, float limbDistance, float tickDelta,
                        float animationProgress, float headYaw, float headPitch) {
-        if (!entity.isSaddled() || entity.isInvisible()) {
+        if (entity.isBaby() || !entity.isSaddled() || entity.isInvisible()) {
             return;
         }
         this.getParentModel().copyPropertiesTo(this.saddleModel);

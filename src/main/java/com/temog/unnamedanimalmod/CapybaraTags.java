@@ -12,10 +12,16 @@ import net.minecraft.world.level.block.Block;
 public class CapybaraTags {
     public static final TagKey<Item> CAPYBARA_FOOD =
             ItemTags.create(CapybaraUAM.rl("capybara_food"));
+    // Heal/taming food is CAPYBARA_FOOD (melon); this is what feeding it can breed/grow (an alternative to the mud-bath route)
+    public static final TagKey<Item> CAPYBARA_BREEDING_FOOD =
+            ItemTags.create(CapybaraUAM.rl("capybara_breeding_food"));
     public static final TagKey<Item> ARMADILLO_SCUTES =
             ItemTags.create(CapybaraUAM.rl("armadillo_scutes"));
     public static final TagKey<Block> CAPYBARAS_SPAWN_ON =
             BlockTags.create(CapybaraUAM.rl("capybaras_spawn_on"));
+    // Blocks a capybara will walk to and wallow in (mud baths); other mods can add their own mud
+    public static final TagKey<Block> MUD_BATH_SPOTS =
+            BlockTags.create(CapybaraUAM.rl("mud_bath_spots"));
     // Entity types that never snap onto a capybara, whatever their size
     public static final TagKey<EntityType<?>> CANNOT_RIDE_CAPYBARA =
             TagKey.create(Registries.ENTITY_TYPE, CapybaraUAM.rl("cannot_ride_capybara"));

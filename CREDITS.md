@@ -92,6 +92,20 @@ One entry per mod. Add a new entry when starting work on a new backport.
     from **Mojang's vanilla Minecraft** wolf armor (1.20.5+). Provenance of those specific PNG
     files and the terms under which vanilla-derived art may ship here are
     **unknown — needs user confirmation.**
+  - **Capybara pup (baby) assets** (added 2026-10-29, "Tiny Takeover" alignment): the pup mesh is
+    original geometry sized after the proportions of vanilla Minecraft 26.1 baby mobs (no vanilla
+    mesh copied); the pup textures are derived (per-face remap, then repainted) from this mod's
+    UAM adult skins `capybara.png`, `capybara_albino.png` and `mario.png`; the pup sounds are
+    derived (tempo/pitch/filter edits) from UAM's adult `ambient_1/2`, `hurt` and `death` oggs.
+    They inherit the adult art's **All Rights Reserved to TeamDraco** status (see the Licensing
+    caution below). Design notes: `../../_reference/capybara-uam/baby-tiny-takeover-2026-10-29/`.
+  - **Mud overlays and sleep voice** (added 2026-10-29): the six mud-coat overlay PNGs
+    (`textures/entity/mud/`) are hand-painted to sit on this mod's UAM adult and pup meshes/skins; the
+    sleep oggs (snore, breath, yawn, sleep sigh, sleep murmur, wake grumble; second pass 2026-10-31) take their
+    voiced parts from vowel frames of UAM's adult `ambient_1` recording (formant-preserving resynthesis) and
+    add generated breath noise. The mud-bath `happy_1-4` oggs (2026-10-31) are built the same way from `ambient_1` vowel frames.
+    Same **All Rights Reserved to TeamDraco** caveat as the pup assets.
+    Notes: `../../_reference/capybara-uam/mud-snooze-play-2026-10-29/`.
 
 ---
 

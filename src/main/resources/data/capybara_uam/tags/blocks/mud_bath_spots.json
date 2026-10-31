@@ -1,0 +1,12 @@
+{
+  "values": [
+    "minecraft:mud",
+    "minecraft:muddy_mangrove_roots",
+    { "id": "regions_unexplored:peat_mud", "required": false },
+    { "id": "regions_unexplored:silt_mud", "required": false },
+    { "id": "deep_aether:aether_mud", "required": false },
+    { "id": "deep_aether:muddy_yagroot_roots", "required": false },
+    { "id": "thedunes:rich_silt", "required": false },
+    { "id": "thedunes:rooted_silt", "required": false }
+  ]
+}

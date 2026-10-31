@@ -19,7 +19,10 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 public class CapybaraUAMClient {
     public static final ModelLayerLocation CAPYBARA = new ModelLayerLocation(CapybaraUAM.rl("capybara"), "main");
     public static final ModelLayerLocation CAPYBARA_ARMOR = new ModelLayerLocation(CapybaraUAM.rl("capybara"), "armor");
+    public static final ModelLayerLocation CAPYBARA_MUD = new ModelLayerLocation(CapybaraUAM.rl("capybara"), "mud");
+    public static final ModelLayerLocation CAPYBARA_PUP_MUD = new ModelLayerLocation(CapybaraUAM.rl("capybara"), "pup_mud");
     public static final ModelLayerLocation CAPYBARA_SADDLE = new ModelLayerLocation(CapybaraUAM.rl("capybara"), "saddle");
+    public static final ModelLayerLocation CAPYBARA_PUP = new ModelLayerLocation(CapybaraUAM.rl("capybara"), "pup");
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
@@ -36,6 +39,9 @@ public class CapybaraUAMClient {
         event.registerLayerDefinition(CAPYBARA, CapybaraModel::getLayerDefinition);
         event.registerLayerDefinition(CAPYBARA_ARMOR, CapybaraModel::getArmorLayerDefinition);
         event.registerLayerDefinition(CAPYBARA_SADDLE, CapybaraModel::getSaddleLayerDefinition);
+        event.registerLayerDefinition(CAPYBARA_MUD, CapybaraModel::getMudLayerDefinition);
+        event.registerLayerDefinition(CAPYBARA_PUP_MUD, CapybaraModel::getPupMudLayerDefinition);
+        event.registerLayerDefinition(CAPYBARA_PUP, CapybaraModel::getPupLayerDefinition);
     }
 
     @SubscribeEvent

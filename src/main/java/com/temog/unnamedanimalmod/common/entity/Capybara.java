@@ -6,11 +6,21 @@ import com.temog.unnamedanimalmod.CapybaraUAM;
 import com.temog.unnamedanimalmod.common.EntityRegistry;
 import com.temog.unnamedanimalmod.common.SoundRegistry;
 import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraAnimalAttractionGoal;
+import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraDailyGoal;
 import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraFollowOwnerGoal;
+import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraFollowParentGoal;
+import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraMudBathGoal;
+import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraPiggybackGoal;
+import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraSnoozeGoal;
+import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraStrollGoal;
+import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraTailChaseGoal;
+import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraWaitForPupGoal;
+import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraZoomiesGoal;
 import com.temog.unnamedanimalmod.common.item.ArmorCrackiness;
 import com.temog.unnamedanimalmod.common.item.CapybaraArmorItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.DifficultyInstance;
@@ -58,7 +68,9 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -80,6 +92,7 @@ import net.minecraftforge.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.UUID;
 
 public class Capybara extends TamableAnimal implements MenuProvider, Saddleable {
     // Baby uses explicit dimensions since EntityDimensions.withEyeHeight doesn't exist in 1.20.1
@@ -120,6 +133,18 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
     public static final EntityDataAccessor<Boolean> ALBINO =
             SynchedEntityData.defineId(Capybara.class, EntityDataSerializers.BOOLEAN);
 
+    // What the capybara is visibly busy with (CapybaraActivity ordinal), when that started (game time, so the
+    // client animation and the server snore timing share one clock) and how muddy it is (MUD_* stage)
+    public static final EntityDataAccessor<Byte> ACTIVITY =
+            SynchedEntityData.defineId(Capybara.class, EntityDataSerializers.BYTE);
+    public static final EntityDataAccessor<Integer> ACTIVITY_START =
+            SynchedEntityData.defineId(Capybara.class, EntityDataSerializers.INT);
+    public static final EntityDataAccessor<Byte> MUD_STAGE =
+            SynchedEntityData.defineId(Capybara.class, EntityDataSerializers.BYTE);
+    /** Which mud the coat came from (MUD_TINT_*); the mud layer multiplies its overlay by that colour. */
+    public static final EntityDataAccessor<Byte> MUD_TINT =
+            SynchedEntityData.defineId(Capybara.class, EntityDataSerializers.BYTE);
+
     // True while the carried mob was airborne when it snapped on; synced because
     // positionRider() runs on both sides
     public static final EntityDataAccessor<Boolean> RIDER_FLYING =
@@ -137,6 +162,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
     // measured from the capybara's feet before the rider's own getMyRidingOffset() is added.
     private static final double BACK_HEIGHT = 0.8d;
     private static final double FLYER_SINK = 0.15d;
+    private static final double LYING_SINK = 0.28d;
     public static final int MOB_REBOARD_COOLDOWN = 600;
     private static final int DISMOUNT_CHECK_INTERVAL = 20;
     private static final int DISMOUNT_CAPY_ROLL = 10;
@@ -153,10 +179,21 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
         this.goalSelector.addGoal(2, new SitWhenOrderedToGoal(this));
         this.goalSelector.addGoal(3, new BreedGoal(this, 1.0d));
         // 1.20.1 TemptGoal takes Ingredient, not Predicate<ItemStack>
-        this.goalSelector.addGoal(4, new TemptGoal(this, 1.25d, Ingredient.of(CapybaraTags.CAPYBARA_FOOD), false));
-        this.goalSelector.addGoal(5, new FollowParentGoal(this, 1.25d));
+        this.goalSelector.addGoal(4, new TemptGoal(this, 1.25d, Ingredient.merge(java.util.List.of(
+                Ingredient.of(CapybaraTags.CAPYBARA_FOOD), Ingredient.of(CapybaraTags.CAPYBARA_BREEDING_FOOD))), false));
+        this.goalSelector.addGoal(5, new CapybaraFollowParentGoal(this, 1.25d));
+        this.goalSelector.addGoal(5, new CapybaraWaitForPupGoal(this));
         this.goalSelector.addGoal(6, new CapybaraFollowOwnerGoal(this, 1.0d, 10.0f, 2.0f, false, 24.0f));
-        this.goalSelector.addGoal(7, new RandomStrollGoal(this, 1.0d));
+        // Mud baths outrank following the owner (5 < 6): a tamed capybara that is not sitting or leashed still bathes
+        // while it trails its owner, and once started the bath is not cut short by the follow goal. Naps and (pups only)
+        // play stay at the follow priority, so a pet far from its owner keeps heading home before those start.
+        this.goalSelector.addGoal(5, new CapybaraMudBathGoal(this));
+        this.goalSelector.addGoal(6, new CapybaraSnoozeGoal(this));
+        this.goalSelector.addGoal(6, new CapybaraPiggybackGoal(this));
+        this.goalSelector.addGoal(6, new CapybaraTailChaseGoal(this));
+        this.goalSelector.addGoal(6, new CapybaraZoomiesGoal(this));
+        // Own wander goal: vanilla's never runs for a mob that is carrying a rider
+        this.goalSelector.addGoal(7, new CapybaraStrollGoal(this, 1.0d));
         this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 6.0f));
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
         this.goalSelector.addGoal(9, new CapybaraAnimalAttractionGoal(this));
@@ -173,6 +210,10 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
         this.entityData.define(SADDLED, false);
         this.entityData.define(ALBINO, false);
         this.entityData.define(RIDER_FLYING, false);
+        this.entityData.define(ACTIVITY, (byte) 0);
+        this.entityData.define(ACTIVITY_START, 0);
+        this.entityData.define(MUD_STAGE, (byte) 0);
+        this.entityData.define(MUD_TINT, (byte) 0);
     }
 
     public boolean isAlbino() {
@@ -181,6 +222,280 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
 
     public void setAlbino(boolean albino) {
         entityData.set(ALBINO, albino);
+    }
+
+    // ---- Activities (mud bath, snooze, tail chase), the mud coat and the pup's family -------------------
+
+    public static final int MUD_NONE = 0;
+    public static final int MUD_SPLASH = 1;
+    public static final int MUD_WET = 2;
+    public static final int MUD_DRY = 3;
+    private static final int SPLASH_TICKS = 1200;
+    private static final int WET_TICKS = 4800;
+    private static final int DRY_TICKS = 9600;
+    /** Ticks the current splash/wet/dry coat has left, server side; saved so a reload keeps the mud. */
+    private int mudTicks;
+    /** Completed mud baths so far: the comfort that makes love after a bath likelier. */
+    private int bathComfort;
+    /** True once a bath has put this capybara in love at least once in its life (the chance then never drops below 65%). */
+    private boolean loveWon;
+    /** Game time before which a bath cannot roll for love again (the love-roll cooldown; the bath cooldown is separate). */
+    private long nextLoveRoll;
+    private int washTicks;
+    /** Dozes off sooner for a while after a bath (a warm, full capybara is a sleepy capybara). */
+    private int snoozeBoost;
+    /** The adult a pup treats as its parent: the one that bred it, else the first one it adopts. */
+    @Nullable
+    private UUID familyParent;
+    /** Set by a pup that is heading for an adult's back so the adult waits for it. */
+    @Nullable
+    private Capybara boardTarget;
+    private long piggybackUntil;
+    @Nullable
+    private Capybara nearestAdult;
+    private long nearestAdultCheckedAt = Long.MIN_VALUE / 2;
+
+    public CapybaraActivity getActivity() {
+        return CapybaraActivity.byId(entityData.get(ACTIVITY));
+    }
+
+    public void setActivity(CapybaraActivity activity) {
+        if (getActivity() != activity) {
+            entityData.set(ACTIVITY, (byte) activity.ordinal());
+            entityData.set(ACTIVITY_START, (int) this.level().getGameTime());
+        }
+    }
+
+    /** Game time (as an int) at which the current activity began: the animation and snore clock. */
+    public int getActivityStart() {
+        return entityData.get(ACTIVITY_START);
+    }
+
+    /** True while one of the optional daily-life goals (bath, nap, pup play) is running. */
+    public boolean isRunningDailyGoal() {
+        return this.goalSelector.getRunningGoals().anyMatch(wrapped -> wrapped.getGoal() instanceof CapybaraDailyGoal);
+    }
+
+    public boolean isBusy() {
+        return getActivity() != CapybaraActivity.NONE;
+    }
+
+    public boolean isWallowing() {
+        return getActivity() == CapybaraActivity.WALLOW;
+    }
+
+    public boolean isSnoozing() {
+        return getActivity() == CapybaraActivity.SNOOZE;
+    }
+
+    public boolean isTailChasing() {
+        return getActivity() == CapybaraActivity.TAIL_CHASE;
+    }
+
+    /** Vanilla-grey mud (the overlays as painted), warm brown mud, cool blue-grey mud. */
+    public static final int MUD_TINT_VANILLA = 0;
+    public static final int MUD_TINT_BROWN = 1;
+    public static final int MUD_TINT_COOL = 2;
+
+    /** Which coat colour a bath in this block leaves: modded browns and blue-greys get a tinted overlay, anything else is vanilla. */
+    public static int mudTintFor(BlockState state) {
+        ResourceLocation id = ForgeRegistries.BLOCKS.getKey(state.getBlock());
+        if (id == null) return MUD_TINT_VANILLA;
+        return switch (id.toString()) {
+            case "regions_unexplored:peat_mud", "regions_unexplored:silt_mud", "thedunes:rich_silt", "thedunes:rooted_silt" -> MUD_TINT_BROWN;
+            case "deep_aether:aether_mud", "deep_aether:muddy_yagroot_roots" -> MUD_TINT_COOL;
+            default -> MUD_TINT_VANILLA;
+        };
+    }
+
+    public int getMudTint() {
+        return entityData.get(MUD_TINT);
+    }
+
+    public void setMudTint(int tint) {
+        entityData.set(MUD_TINT, (byte) Mth.clamp(tint, MUD_TINT_VANILLA, MUD_TINT_COOL));
+    }
+
+    public int getMudStage() {
+        return entityData.get(MUD_STAGE);
+    }
+
+    public void setMudStage(int stage) {
+        int clamped = Mth.clamp(stage, MUD_NONE, MUD_DRY);
+        entityData.set(MUD_STAGE, (byte) clamped);
+        if (clamped == MUD_NONE) entityData.set(MUD_TINT, (byte) MUD_TINT_VANILLA);
+        if (clamped == MUD_NONE || clamped == MUD_SPLASH) this.washTicks = 0; // a fresh coat starts dry
+        this.mudTicks = switch (clamped) {
+            case MUD_SPLASH -> SPLASH_TICKS;
+            case MUD_WET -> WET_TICKS + this.random.nextInt(1200);
+            case MUD_DRY -> DRY_TICKS + this.random.nextInt(2400);
+            default -> 0;
+        };
+    }
+
+    private static final float LOVE_BASE = 0.01f;
+    private static final float LOVE_STEP = (0.65f - 0.01f) / 11.0f; // the 1st bath rolls 1%, the 12th rolls 65%
+    private static final float LOVE_FLOOR_AFTER_WIN = 0.65f;
+    private static final float LOVE_CAP_AFTER_WIN = 0.90f;
+    private static final int LOVE_ROLL_COOLDOWN = 12000; // 10 minutes, plus up to 2 more
+    private static final int LOVE_TICKS = 1200; // a minute in love to find a partner
+
+    /** Hook for a pup age lock (golden dandelion): honoured when the flag is present; nothing in this pack sets it yet. */
+    public boolean isAgeLocked() {
+        return this.getPersistentData().getBoolean("AgeLocked");
+    }
+
+    /** Chance (0..1) that finishing a bath now puts this capybara in love; grows with every bath. */
+    public float bathLoveChance() {
+        float grown = LOVE_BASE + LOVE_STEP * this.bathComfort;
+        return this.loveWon ? Mth.clamp(grown, LOVE_FLOOR_AFTER_WIN, LOVE_CAP_AFTER_WIN) : Math.min(grown, LOVE_FLOOR_AFTER_WIN);
+    }
+
+    /**
+     * Called once when a bath runs its full length (never per tick). A pup grows a minute; an adult builds comfort and,
+     * unless it is on a breeding or love-roll cooldown or already in love, rolls once for love.
+     */
+    public void onBathCompleted() {
+        if (this.level().isClientSide) return;
+        float chance = bathLoveChance(); // comfort before this bath
+        if (this.bathComfort < 1000) this.bathComfort++;
+        if (isBaby()) {
+            if (!isAgeLocked()) this.ageUp(60);
+            return;
+        }
+        long now = this.level().getGameTime();
+        if (!CapybaraConfig.mudBathLove || this.getAge() != 0 || isInLove() || now < this.nextLoveRoll) {
+            return; // on a cooldown it still bathed, it just is not in the mood
+        }
+        this.nextLoveRoll = now + LOVE_ROLL_COOLDOWN + this.random.nextInt(2400);
+        if (this.random.nextFloat() < chance) {
+            this.loveWon = true;
+            this.setInLoveTime(LOVE_TICKS);
+            this.level().broadcastEntityEvent(this, (byte) 18); // hearts
+            playSleepVoice(SoundRegistry.CAPYBARA_HAPPY.get(), 1.0F); // and a happy hum
+        }
+    }
+
+    public void boostSnoozing(int ticks) {
+        this.snoozeBoost = ticks;
+    }
+
+    public boolean isSnoozeBoosted() {
+        return this.snoozeBoost > 0;
+    }
+
+    public void setBoardTarget(@Nullable Capybara adult) {
+        this.boardTarget = adult;
+    }
+
+    @Nullable
+    public Capybara getBoardTarget() {
+        return this.boardTarget;
+    }
+
+    public void setPiggybackUntil(long gameTime) {
+        this.piggybackUntil = gameTime;
+    }
+
+    /** A pup that chose to ride its parent and has not had enough yet. */
+    public boolean isPiggybacking() {
+        return this.piggybackUntil > this.level().getGameTime();
+    }
+
+    /** Plays a sleep sound at this capybara's own voice pitch (pups higher, albinos a little lower). */
+    public void playSleepVoice(SoundEvent sound, float volume) {
+        this.playSound(sound, volume, this.getVoicePitch() * (isAlbino() ? 0.93F : 1.0F));
+    }
+
+    /**
+     * The adult a pup belongs to, within {@code range} blocks: its recorded parent when that one is around,
+     * otherwise the nearest adult, which the pup then adopts as parent when it has none yet. Null for adults.
+     */
+    @Nullable
+    public Capybara findFamilyAdult(double range) {
+        if (!isBaby() || !(this.level() instanceof ServerLevel serverLevel)) {
+            return null;
+        }
+        if (this.familyParent != null && serverLevel.getEntity(this.familyParent) instanceof Capybara parent
+                && parent.isAlive() && !parent.isBaby() && parent.distanceToSqr(this) <= range * range) {
+            return parent;
+        }
+        long now = serverLevel.getGameTime();
+        if (now >= this.nearestAdultCheckedAt + 20L || this.nearestAdult != null && !this.nearestAdult.isAlive()) {
+            // One scan per second serves every goal; 16 blocks is the widest range any of them asks for
+            this.nearestAdultCheckedAt = now;
+            this.nearestAdult = null;
+            double bestDist = 16.0d * 16.0d;
+            for (Capybara other : serverLevel.getEntitiesOfClass(Capybara.class,
+                    getBoundingBox().inflate(16.0d, 8.0d, 16.0d), c -> c != this && !c.isBaby() && c.isAlive())) {
+                double dist = other.distanceToSqr(this);
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    this.nearestAdult = other;
+                }
+            }
+            if (this.nearestAdult != null && this.familyParent == null) {
+                this.familyParent = this.nearestAdult.getUUID();
+            }
+        }
+        return this.nearestAdult != null && this.nearestAdult.distanceToSqr(this) <= range * range ? this.nearestAdult : null;
+    }
+
+    /** Server tick: the mud coat dries (splash -> wet -> dry -> clean) and washes off in water and rain. */
+    private void tickMud() {
+        if (this.level().isClientSide) return;
+        if (this.snoozeBoost > 0) this.snoozeBoost--;
+        int stage = getMudStage();
+        if (stage == MUD_NONE || isWallowing()) return;
+
+        if (isInWaterOrBubble()) {
+            if (++this.washTicks >= 60) {
+                washOffMud();
+                return;
+            }
+        } else if (this.washTicks > 0) {
+            this.washTicks--;
+        }
+
+        this.mudTicks -= this.level().isRainingAt(this.blockPosition()) ? 4 : 1;
+        if (this.mudTicks <= 0) {
+            if (stage == MUD_SPLASH) {
+                setMudStage(MUD_WET);
+            } else if (stage == MUD_WET) {
+                setMudStage(MUD_DRY);
+            } else {
+                if (stage == MUD_DRY) spawnMudParticles(Blocks.PACKED_MUD, 12, 0.05d);
+                setMudStage(MUD_NONE);
+            }
+            return;
+        }
+        if (this.level() instanceof ServerLevel serverLevel && this.tickCount % 10 == 0
+                && this.getDeltaMovement().horizontalDistanceSqr() > 1.0E-4d) {
+            if (stage == MUD_WET) {
+                serverLevel.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.MUD.defaultBlockState()),
+                        getX(), getY() + 0.15d, getZ(), 1, 0.25d, 0.05d, 0.25d, 0.02d);
+            } else if (stage == MUD_DRY && this.tickCount % 30 == 0) {
+                serverLevel.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.PACKED_MUD.defaultBlockState()),
+                        getX(), getY() + 0.4d, getZ(), 2, 0.3d, 0.2d, 0.3d, 0.02d);
+            }
+        }
+    }
+
+    private void washOffMud() {
+        if (this.level() instanceof ServerLevel serverLevel) {
+            serverLevel.sendParticles(ParticleTypes.SPLASH, getX(), getY() + 0.6d, getZ(), 14, 0.4d, 0.3d, 0.4d, 0.1d);
+        }
+        this.playSound(SoundEvents.GENERIC_SPLASH, 0.3f, 1.3f);
+        this.washTicks = 0;
+        setMudStage(MUD_NONE);
+    }
+
+    /** Server-side burst of block-textured particles around the body. */
+    public void spawnMudParticles(Block block, int count, double speed) {
+        if (this.level() instanceof ServerLevel serverLevel) {
+            serverLevel.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, block.defaultBlockState()),
+                    getX(), getY() + 0.3d, getZ(), count, 0.4d, 0.2d, 0.4d, speed);
+        }
     }
 
     // Lazily cached: ModList is populated long before any spawning happens
@@ -228,27 +543,46 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
 
     @Override
     public boolean isFood(ItemStack itemStack) {
-        return itemStack.is(CapybaraTags.CAPYBARA_FOOD);
+        // Animal.mobInteract uses this for breeding and baby growth: only the breeding foods (cookie, glistering melon);
+        // melon heals and tames through the CAPYBARA_FOOD branches in mobInteract
+        return itemStack.is(CapybaraTags.CAPYBARA_BREEDING_FOOD);
     }
 
     @Override
     protected SoundEvent getAmbientSound() {
+        if (isSnoozing()) {
+            return null; // asleep: the snore (played by the snooze goal) is the only voice
+        }
+        if (isBaby()) {
+            return isAlbino() ? SoundRegistry.CAPYBARA_ALBINO_PUP_AMBIENT.get() : SoundRegistry.CAPYBARA_PUP_AMBIENT.get();
+        }
         return isAlbino() ? SoundRegistry.CAPYBARA_ALBINO_AMBIENT.get() : SoundRegistry.CAPYBARA_AMBIENT.get();
     }
 
     @Override
     protected SoundEvent getHurtSound(DamageSource damageSource) {
+        if (isBaby()) {
+            return isAlbino() ? SoundRegistry.CAPYBARA_ALBINO_PUP_HURT.get() : SoundRegistry.CAPYBARA_PUP_HURT.get();
+        }
         return isAlbino() ? SoundRegistry.CAPYBARA_ALBINO_HURT.get() : SoundRegistry.CAPYBARA_HURT.get();
     }
 
     @Override
     protected SoundEvent getDeathSound() {
+        if (isBaby()) {
+            return isAlbino() ? SoundRegistry.CAPYBARA_ALBINO_PUP_DEATH.get() : SoundRegistry.CAPYBARA_PUP_DEATH.get();
+        }
         return isAlbino() ? SoundRegistry.CAPYBARA_ALBINO_DEATH.get() : SoundRegistry.CAPYBARA_DEATH.get();
     }
 
     @Override
     protected void playStepSound(BlockPos pos, BlockState state) {
-        this.playSound(SoundEvents.COW_STEP, 0.15f, 1.0f);
+        if (this.isBaby()) {
+            // Pup steps: quieter and higher (explicit pitch, so no voice-pitch boost to compensate)
+            this.playSound(SoundEvents.COW_STEP, 0.06f, 1.2f);
+        } else {
+            this.playSound(SoundEvents.COW_STEP, 0.15f, 1.0f);
+        }
     }
 
     @Override
@@ -258,6 +592,9 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
         } else {
             Entity entity = source.getEntity();
             this.setOrderedToSit(false);
+            if (!this.level().isClientSide && isBusy()) {
+                setActivity(CapybaraActivity.NONE); // being hurt ends any nap, bath or game
+            }
             if (entity != null && !(entity instanceof Player) && !(entity instanceof AbstractArrow)) {
                 amount = (amount + 1.0f) / 2.0f;
             }
@@ -356,8 +693,13 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
             return canInteract ? InteractionResult.CONSUME : super.mobInteract(player, hand);
         }
 
+        // Hands-on interaction rouses a napping or bathing capybara first
+        if (isBusy()) {
+            setActivity(CapybaraActivity.NONE);
+        }
+
         // Heal tamed capybara with food
-        if (this.isTame() && this.isFood(stack) && this.getHealth() < this.getMaxHealth()) {
+        if (this.isTame() && stack.is(CapybaraTags.CAPYBARA_FOOD) && this.getHealth() < this.getMaxHealth()) {
             if (!player.getAbilities().instabuild) stack.shrink(1);
             FoodProperties food = item.getFoodProperties();
             this.heal(food != null ? food.getNutrition() : 2);
@@ -497,6 +839,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
     private boolean isConflictingInteractionItem(ItemStack stack) {
         Item item = stack.getItem();
         return stack.is(CapybaraTags.CAPYBARA_FOOD)
+                || stack.is(CapybaraTags.CAPYBARA_BREEDING_FOOD)
                 || item instanceof CapybaraArmorItem
                 || item == Items.SHEARS
                 || item == Items.SADDLE
@@ -724,6 +1067,9 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
     @Override
     public @Nullable AgeableMob getBreedOffspring(ServerLevel serverLevel, AgeableMob ageableMob) {
         Capybara baby = EntityRegistry.CAPYBARA.get().create(serverLevel);
+        if (baby != null) {
+            baby.familyParent = this.getUUID();
+        }
         // Albino only breeds true: both parents must be albino
         if (baby != null && this.isAlbino() && ageableMob instanceof Capybara mate && mate.isAlbino()) {
             baby.setAlbino(true);
@@ -803,6 +1149,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
         }
 
         tickMobRiding();
+        tickMud();
     }
 
     /**
@@ -812,7 +1159,11 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
      * {@link CapybaraConfig#mobRidingSizeRatio}.
      */
     public boolean canCarry(Mob mob) {
-        if (!CapybaraConfig.capybaraAttractionGoal || isBaby() || !isAlive() || isVehicle() || isInWater()) {
+        if (!CapybaraConfig.capybaraAttractionGoal || isBaby() || !isAlive() || isVehicle() || isInWater() || isWallowing()) {
+            return false;
+        }
+        // A capybara that is wallowing, napping or playing keeps to itself
+        if (mob instanceof Capybara other && other.isBusy()) {
             return false;
         }
         if (mob == this || !mob.isAlive() || mob.isPassenger() || mob.isVehicle() || mob.isLeashed()
@@ -857,7 +1208,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
         return getFirstPassenger() instanceof Player;
     }
 
-    private void ejectMobPassengers() {
+    public void ejectMobPassengers() {
         for (Entity passenger : new ArrayList<>(getPassengers())) {
             if (!(passenger instanceof Player)) {
                 passenger.stopRiding();
@@ -894,6 +1245,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
         }
 
         if (tickCount % DISMOUNT_CHECK_INTERVAL == 0 && CapybaraConfig.mobDismountChance > 0
+                && !(rider instanceof Capybara pup && pup.isPiggybacking())
                 && isFreeToLetGo()
                 && this.random.nextInt(DISMOUNT_CAPY_ROLL) == 0
                 && rider.getRandom().nextInt(CapybaraConfig.mobDismountChance) == 0) {
@@ -903,7 +1255,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
 
     /** True only while the capybara isn't busy with another task. */
     private boolean isFreeToLetGo() {
-        return !isInLove() && !isInWater() && this.goalSelector.getRunningGoals().noneMatch(wrapped -> {
+        return !isInLove() && !isInWater() && !isBusy() && this.goalSelector.getRunningGoals().noneMatch(wrapped -> {
             Goal goal = wrapped.getGoal();
             return goal instanceof PanicGoal || goal instanceof BreedGoal || goal instanceof TemptGoal
                     || goal instanceof FollowParentGoal || goal instanceof CapybaraFollowOwnerGoal;
@@ -921,7 +1273,8 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
             super.positionRider(passenger, moveFunction);
             return;
         }
-        double y = getY() + BACK_HEIGHT + mob.getMyRidingOffset() - (entityData.get(RIDER_FLYING) ? FLYER_SINK : 0.0d);
+        double y = getY() + BACK_HEIGHT + mob.getMyRidingOffset() - (entityData.get(RIDER_FLYING) ? FLYER_SINK : 0.0d)
+                - (isSnoozing() ? LYING_SINK : 0.0d);
         moveFunction.accept(mob, getX(), y, getZ());
         mob.setYRot(this.yBodyRot);
         mob.setOnGround(true);
@@ -956,6 +1309,15 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
         }
         compound.putBoolean("Saddled", isSaddled());
         compound.putBoolean("Albino", isAlbino());
+        compound.putByte("MudStage", (byte) getMudStage());
+        compound.putInt("MudTicks", this.mudTicks);
+        compound.putByte("MudTint", (byte) getMudTint());
+        compound.putInt("BathComfort", this.bathComfort);
+        compound.putBoolean("LoveWon", this.loveWon);
+        compound.putLong("NextLoveRoll", this.nextLoveRoll);
+        if (this.familyParent != null) {
+            compound.putUUID("FamilyParent", this.familyParent);
+        }
         if (this.inventory != null) {
             ListTag listTag = new ListTag();
             for (int i = 0; i < this.inventory.getContainerSize(); i++) {
@@ -991,6 +1353,15 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
         }
         setSaddled(compound.getBoolean("Saddled"));
         setAlbino(compound.getBoolean("Albino"));
+        setMudTint(compound.getByte("MudTint")); // before the stage: a clean coat resets the tint
+        setMudStage(compound.getByte("MudStage"));
+        this.bathComfort = compound.getInt("BathComfort");
+        this.loveWon = compound.getBoolean("LoveWon");
+        this.nextLoveRoll = compound.getLong("NextLoveRoll");
+        if (compound.contains("MudTicks")) {
+            this.mudTicks = compound.getInt("MudTicks");
+        }
+        this.familyParent = compound.hasUUID("FamilyParent") ? compound.getUUID("FamilyParent") : null;
         this.createInventory();
         if (this.inventory != null) {
             ListTag listTag = compound.getList("Items", 10);

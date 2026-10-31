@@ -13,6 +13,13 @@ public class CapybaraConfig {
     public static int albinoSpawnChance = 20;
     public static double mobRidingSizeRatio = 0.85d;
     public static int mobDismountChance = 30;
+    public static boolean mudBaths = true;
+    public static int mudBathChance = 400;
+    public static int mudBathRange = 24;
+    public static boolean mudBathLove = true;
+    public static boolean snoozing = true;
+    public static int snoozeChance = 1200;
+    public static boolean pupPlay = true;
 
     @SubscribeEvent
     public static void configLoad(ModConfigEvent event) {
@@ -38,6 +45,13 @@ public class CapybaraConfig {
         public final ForgeConfigSpec.IntValue albinoSpawnChance;
         public final ForgeConfigSpec.DoubleValue mobRidingSizeRatio;
         public final ForgeConfigSpec.IntValue mobDismountChance;
+        public final ForgeConfigSpec.BooleanValue mudBaths;
+        public final ForgeConfigSpec.IntValue mudBathChance;
+        public final ForgeConfigSpec.IntValue mudBathRange;
+        public final ForgeConfigSpec.BooleanValue mudBathLove;
+        public final ForgeConfigSpec.BooleanValue snoozing;
+        public final ForgeConfigSpec.IntValue snoozeChance;
+        public final ForgeConfigSpec.BooleanValue pupPlay;
 
         Common(ForgeConfigSpec.Builder builder) {
             builder.push("Capybara");
@@ -56,6 +70,27 @@ public class CapybaraConfig {
             albinoSpawnChance = builder
                     .comment("Chance of a naturally spawned Capybara being albino, as 1 in N (20 = 5%). Albinos roll in Mangrove Swamps if Vanilla Backport is loaded, otherwise in regular Swamps")
                     .defineInRange("albino_spawn_chance", 20, 1, 100000);
+            mudBaths = builder
+                    .comment("If Capybaras deliberately walk to mud (tag capybara_uam:mud_bath_spots) and take mud baths, getting covered in mud that dries and washes off")
+                    .define("mud_baths", true);
+            mudBathChance = builder
+                    .comment("While idle, a Capybara has a 1 in N chance per tick of looking for mud to bathe in (400 = about 20 seconds on average while idle; standing in or beside mud uses a fixed 1 in 30 instead). Pups join an adult's bath much sooner")
+                    .defineInRange("mud_bath_chance", 400, 20, 1000000);
+            mudBathRange = builder
+                    .comment("How many blocks away (horizontally) a Capybara will look for mud to bathe in")
+                    .defineInRange("mud_bath_range", 24, 2, 48);
+            mudBathLove = builder
+                    .comment("If finishing a mud bath can put an adult Capybara in love (comfort builds with every bath: 1% at first, about 65% after 12 baths, and once it has happened at least 65% and up to 90%). Capybaras on a breeding cooldown still bathe but get no love. Cookies and glistering melon slices are the other way to breed")
+                    .define("mud_bath_love", true);
+            snoozing = builder
+                    .comment("If Capybaras take random daytime naps (lying down, breathing, snoring). Pups nap beside or on an adult")
+                    .define("snoozing", true);
+            snoozeChance = builder
+                    .comment("While idle in daylight, a Capybara has a 1 in N chance per tick of dozing off (1200 = about once a minute, then a cooldown of a few minutes)")
+                    .defineInRange("snooze_chance", 1200, 20, 1000000);
+            pupPlay = builder
+                    .comment("If Capybara pups play with the adults: tail chasing, zoomies around an adult, and climbing onto an adult's back")
+                    .define("pup_play", true);
             builder.pop();
         }
 
@@ -65,6 +100,13 @@ public class CapybaraConfig {
             CapybaraConfig.albinoSpawnChance = INSTANCE.albinoSpawnChance.get();
             CapybaraConfig.mobRidingSizeRatio = INSTANCE.mobRidingSizeRatio.get();
             CapybaraConfig.mobDismountChance = INSTANCE.mobDismountChance.get();
+            CapybaraConfig.mudBaths = INSTANCE.mudBaths.get();
+            CapybaraConfig.mudBathChance = INSTANCE.mudBathChance.get();
+            CapybaraConfig.mudBathRange = INSTANCE.mudBathRange.get();
+            CapybaraConfig.mudBathLove = INSTANCE.mudBathLove.get();
+            CapybaraConfig.snoozing = INSTANCE.snoozing.get();
+            CapybaraConfig.snoozeChance = INSTANCE.snoozeChance.get();
+            CapybaraConfig.pupPlay = INSTANCE.pupPlay.get();
         }
     }
 }

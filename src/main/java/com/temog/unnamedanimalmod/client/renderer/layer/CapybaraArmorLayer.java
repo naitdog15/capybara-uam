@@ -48,7 +48,7 @@ public class CapybaraArmorLayer extends RenderLayer<Capybara, CapybaraModel> {
     public void render(PoseStack matrices, MultiBufferSource vertexConsumers, int light, Capybara entity,
                        float limbAngle, float limbDistance, float tickDelta,
                        float animationProgress, float headYaw, float headPitch) {
-        if (!entity.hasArmor() || entity.isInvisible()) {
+        if (entity.isBaby() || !entity.hasArmor() || entity.isInvisible()) {
             return;
         }
         ItemStack armor = entity.getArmorItem();

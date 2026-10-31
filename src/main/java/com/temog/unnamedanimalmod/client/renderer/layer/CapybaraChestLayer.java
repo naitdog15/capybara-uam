@@ -26,6 +26,9 @@ public class CapybaraChestLayer extends RenderLayer<Capybara, CapybaraModel> {
     public void render(PoseStack matrices, MultiBufferSource vertexConsumers, int light, Capybara entity,
                        float limbAngle, float limbDistance, float tickDelta,
                        float animationProgress, float headYaw, float headPitch) {
+        if (entity.isBaby()) {
+            return; // pups can't carry chests; the pup mesh has no chest UVs
+        }
         final int containerType = entity.getContainerType();
         if (containerType != Capybara.CONTAINER_NONE) {
             CapybaraModel model = this.getParentModel();
