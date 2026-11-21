@@ -20,6 +20,9 @@ public class CapybaraConfig {
     public static boolean snoozing = true;
     public static int snoozeChance = 1200;
     public static boolean pupPlay = true;
+    public static boolean snoutRiding = true;
+    public static int pupSnoutChance = 6000;
+    public static int snoutPerchChance = 1200;
 
     @SubscribeEvent
     public static void configLoad(ModConfigEvent event) {
@@ -52,6 +55,9 @@ public class CapybaraConfig {
         public final ForgeConfigSpec.BooleanValue snoozing;
         public final ForgeConfigSpec.IntValue snoozeChance;
         public final ForgeConfigSpec.BooleanValue pupPlay;
+        public final ForgeConfigSpec.BooleanValue snoutRiding;
+        public final ForgeConfigSpec.IntValue pupSnoutChance;
+        public final ForgeConfigSpec.IntValue snoutPerchChance;
 
         Common(ForgeConfigSpec.Builder builder) {
             builder.push("Capybara");
@@ -91,6 +97,15 @@ public class CapybaraConfig {
             pupPlay = builder
                     .comment("If Capybara pups play with the adults: tail chasing, zoomies around an adult, and climbing onto an adult's back")
                     .define("pup_play", true);
+            snoutRiding = builder
+                    .comment("If small mobs perch on an adult Capybara's snout: its own pups now and then, and any mob type in the tag capybara_uam:rests_on_capybara_snout that fits the seat (Building Bridges adds Naturalist ducklings)")
+                    .define("snout_riding", true);
+            pupSnoutChance = builder
+                    .comment("While idle near an adult, a Capybara pup has a 1 in N chance per tick of climbing onto its snout (6000 = about once every five idle minutes)")
+                    .defineInRange("pup_snout_chance", 6000, 20, 1000000);
+            snoutPerchChance = builder
+                    .comment("While idle within 8 blocks of an adult Capybara, a tagged small mob (e.g. a duckling) has a 1 in N chance per tick of walking over and perching on its snout (1200 = about once a minute)")
+                    .defineInRange("snout_perch_chance", 1200, 20, 1000000);
             builder.pop();
         }
 
@@ -107,6 +122,9 @@ public class CapybaraConfig {
             CapybaraConfig.snoozing = INSTANCE.snoozing.get();
             CapybaraConfig.snoozeChance = INSTANCE.snoozeChance.get();
             CapybaraConfig.pupPlay = INSTANCE.pupPlay.get();
+            CapybaraConfig.snoutRiding = INSTANCE.snoutRiding.get();
+            CapybaraConfig.pupSnoutChance = INSTANCE.pupSnoutChance.get();
+            CapybaraConfig.snoutPerchChance = INSTANCE.snoutPerchChance.get();
         }
     }
 }

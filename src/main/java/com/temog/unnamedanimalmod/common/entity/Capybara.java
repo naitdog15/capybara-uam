@@ -11,6 +11,7 @@ import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraFollowOwnerGoal;
 import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraFollowParentGoal;
 import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraMudBathGoal;
 import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraPiggybackGoal;
+import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraSnoutPerchGoal;
 import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraSnoozeGoal;
 import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraStrollGoal;
 import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraTailChaseGoal;
@@ -149,6 +150,43 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
     // positionRider() runs on both sides
     public static final EntityDataAccessor<Boolean> RIDER_FLYING =
             SynchedEntityData.defineId(Capybara.class, EntityDataSerializers.BOOLEAN);
+    /** Entity id of the small mob perched on the snout (-1 = none). Synced: positionRider() runs on both sides. */
+    public static final EntityDataAccessor<Integer> SNOUT_RIDER =
+            SynchedEntityData.defineId(Capybara.class, EntityDataSerializers.INT);
+
+    // Snout seat. Only mobs at most this big (live hitbox) fit: a capybara pup (0.4 x 0.55) and a Naturalist duckling
+    // (0.3 x 0.5) do, an adult duck (0.6 x 1.0) does not.
+    public static final double SNOUT_MAX_WIDTH = 0.45d;
+    public static final double SNOUT_MAX_HEIGHT = 0.6d;
+    /** Rider persistent-data flag: this passenger sits on the snout. Lives on the rider so a reload re-seats it. */
+    public static final String SNOUT_SEAT_TAG = "capybara_uam_snout_seat";
+    private static final int SNOUT_RIDE_MIN = 600;
+    private static final int SNOUT_RIDE_SPREAD = 1200;
+    // Adult head geometry copied from CapybaraModel (common code cannot read the client model): head pivot 10 px
+    // forward of the body centre, seat 5.5 px above the pivot (head top) and 8 px forward (3 px back from the nose tip).
+    // Pivot heights per pose are the model's headY values; scale 0.77 and the renderer's 1.501 offset turn px into blocks.
+    private static final double MODEL_SCALE = 0.77d;
+    private static final double HEAD_PIVOT_FORWARD_PX = 10.0d;
+    private static final double SNOUT_UP_PX = 5.5d;
+    private static final double SNOUT_FORWARD_PX = 8.0d;
+    private static final double HEAD_Y_STAND = 4.5d;
+    private static final double HEAD_Y_SIT = 10.5d;
+    private static final double HEAD_Y_SNOOZE = 13.4d;
+    private static final double HEAD_PITCH_SNOOZE = 0.52d;
+    private static final double HEAD_YAW_SNOOZE = 0.30d;
+    private static final double HEAD_Y_WALLOW = 11.2d;
+    private static final double HEAD_PITCH_WALLOW = -0.12d;
+    /** Renderer's wallow drop (CapybaraRenderer: 0.04 + 0.23 eased over 12 ticks, in 0.77-scaled units). */
+    private static final double WALLOW_DROP_BASE = 0.04d;
+    private static final double WALLOW_DROP = 0.23d;
+    /**
+     * Fraction of the rider's own height sunk into the head: the legs disappear into the fur so the rider reads as
+     * sitting (tucked down) rather than standing on the nose.
+     */
+    private static final double SNOUT_SIT_FRACTION = 0.3d;
+    /** Wallow pose body drop (bodyY 17.9 vs standing 11.0 px, scaled), before the mud sink. */
+    private static final double WALLOW_BACK_SINK = 6.9d * MODEL_SCALE / 16.0d;
+    private long snoutRideUntil;
 
     protected SimpleContainer inventory;
 
@@ -190,6 +228,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
         this.goalSelector.addGoal(5, new CapybaraMudBathGoal(this));
         this.goalSelector.addGoal(6, new CapybaraSnoozeGoal(this));
         this.goalSelector.addGoal(6, new CapybaraPiggybackGoal(this));
+        this.goalSelector.addGoal(6, new CapybaraSnoutPerchGoal(this));
         this.goalSelector.addGoal(6, new CapybaraTailChaseGoal(this));
         this.goalSelector.addGoal(6, new CapybaraZoomiesGoal(this));
         // Own wander goal: vanilla's never runs for a mob that is carrying a rider
@@ -210,6 +249,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
         this.entityData.define(SADDLED, false);
         this.entityData.define(ALBINO, false);
         this.entityData.define(RIDER_FLYING, false);
+        this.entityData.define(SNOUT_RIDER, -1);
         this.entityData.define(ACTIVITY, (byte) 0);
         this.entityData.define(ACTIVITY_START, 0);
         this.entityData.define(MUD_STAGE, (byte) 0);
@@ -1086,7 +1126,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
     @Nullable
     @Override
     public LivingEntity getControllingPassenger() {
-        Entity passenger = getFirstPassenger();
+        Entity passenger = getBackRider();
         // Unsaddled: still rideable, just not steerable — same as vanilla Pig. This
         // alone gates travel() (falls back to super.travel() when this is null) and
         // canStandOnFluid's water-walk trick, no changes needed in either of those.
@@ -1149,6 +1189,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
         }
 
         tickMobRiding();
+        tickSnoutRider();
         tickMud();
     }
 
@@ -1159,7 +1200,14 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
      * {@link CapybaraConfig#mobRidingSizeRatio}.
      */
     public boolean canCarry(Mob mob) {
-        if (!CapybaraConfig.capybaraAttractionGoal || isBaby() || !isAlive() || isVehicle() || isInWater() || isWallowing()) {
+        if (!CapybaraConfig.capybaraAttractionGoal || isBaby() || !isAlive() || getBackRider() != null || isInWater() || isWallowing()) {
+            return false;
+        }
+        // Snout perchers (ducklings) go to the snout, never the back
+        if (CapybaraConfig.snoutRiding && mob.getType().is(CapybaraTags.RESTS_ON_CAPYBARA_SNOUT)) {
+            return false;
+        }
+        if (mob.getPersistentData().getBoolean(SNOUT_SEAT_TAG)) {
             return false;
         }
         // A capybara that is wallowing, napping or playing keeps to itself
@@ -1204,8 +1252,196 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
                 || mob.getNavigation() instanceof FlyingPathNavigation;
     }
 
-    private boolean isRiddenByPlayer() {
-        return getFirstPassenger() instanceof Player;
+    public boolean isRiddenByPlayer() {
+        return getBackRider() instanceof Player;
+    }
+
+    // ---- Seats: one back rider (player or mob) plus one small mob perched on the snout -----------------
+
+    /** The passenger on the snout seat, or null. Works on both sides (synced id). */
+    @Nullable
+    public Entity getSnoutRider() {
+        int id = entityData.get(SNOUT_RIDER);
+        if (id < 0) return null;
+        for (Entity passenger : getPassengers()) {
+            if (passenger.getId() == id) return passenger;
+        }
+        return null;
+    }
+
+    /** The passenger on the back (the only one that can steer), or null. */
+    @Nullable
+    public Entity getBackRider() {
+        int snout = entityData.get(SNOUT_RIDER);
+        for (Entity passenger : getPassengers()) {
+            if (passenger.getId() != snout) return passenger;
+        }
+        return null;
+    }
+
+    private static boolean wantsSnoutSeat(Entity passenger) {
+        return !(passenger instanceof Player) && passenger.getPersistentData().getBoolean(SNOUT_SEAT_TAG);
+    }
+
+    @Override
+    protected boolean canAddPassenger(Entity passenger) {
+        if (wantsSnoutSeat(passenger)) {
+            return getSnoutRider() == null && entityData.get(SNOUT_RIDER) < 0;
+        }
+        return getBackRider() == null;
+    }
+
+    @Override
+    protected void addPassenger(Entity passenger) {
+        super.addPassenger(passenger);
+        if (!this.level().isClientSide && wantsSnoutSeat(passenger) && getSnoutRider() == null) {
+            entityData.set(SNOUT_RIDER, passenger.getId());
+            if (this.snoutRideUntil <= this.level().getGameTime()) {
+                // A reload re-seats the rider with its saved timer; a fresh board without one gets a short default
+                this.snoutRideUntil = this.level().getGameTime() + SNOUT_RIDE_MIN;
+            }
+        }
+    }
+
+    @Override
+    protected void removePassenger(Entity passenger) {
+        super.removePassenger(passenger);
+        if (!this.level().isClientSide && passenger.getId() == entityData.get(SNOUT_RIDER)) {
+            entityData.set(SNOUT_RIDER, -1);
+            passenger.getPersistentData().remove(SNOUT_SEAT_TAG);
+            this.snoutRideUntil = 0L;
+        }
+    }
+
+    /**
+     * Whether {@code mob} may perch on this capybara's snout: an own pup or a type in
+     * {@link CapybaraTags#RESTS_ON_CAPYBARA_SNOUT} (Building Bridges adds Naturalist's duck), small enough by its live
+     * hitbox ({@link #SNOUT_MAX_WIDTH} x {@link #SNOUT_MAX_HEIGHT}, so only ducklings of a tagged duck fit). A napping
+     * capybara takes perchers too; a bathing, swimming or playing one does not.
+     */
+    public boolean canSnoutCarry(Mob mob) {
+        if (!CapybaraConfig.snoutRiding || isBaby() || !isAlive() || getSnoutRider() != null
+                || isInWaterOrBubble() || isTailChasing()) {
+            return false;
+        }
+        if (mob == this || !mob.isAlive() || mob.isPassenger() || mob.isVehicle() || mob.isLeashed()
+                || mob.getTarget() != null) {
+            return false;
+        }
+        if (mob instanceof Capybara pup) {
+            if (!pup.isBaby() || pup.isBusy()) return false;
+        } else if (!mob.getType().is(CapybaraTags.RESTS_ON_CAPYBARA_SNOUT)) {
+            return false;
+        }
+        if (mob.getType().is(CapybaraTags.CANNOT_RIDE_CAPYBARA)) {
+            return false;
+        }
+        if (mob.level().getGameTime() < mob.getPersistentData().getLong(REBOARD_TAG)) {
+            return false;
+        }
+        AABB box = mob.getBoundingBox();
+        return box.getXsize() <= SNOUT_MAX_WIDTH && box.getYsize() <= SNOUT_MAX_HEIGHT;
+    }
+
+    /** Server-side: seats {@code mob} on the snout for a while (the capybara owns the timer). True if it boarded. */
+    public boolean boardSnout(Mob mob) {
+        if (this.level().isClientSide || !canSnoutCarry(mob)) return false;
+        mob.getPersistentData().putBoolean(SNOUT_SEAT_TAG, true);
+        this.snoutRideUntil = this.level().getGameTime() + SNOUT_RIDE_MIN + this.random.nextInt(SNOUT_RIDE_SPREAD);
+        mob.getNavigation().stop();
+        if (mob.startRiding(this)) {
+            return true;
+        }
+        mob.getPersistentData().remove(SNOUT_SEAT_TAG);
+        this.snoutRideUntil = 0L;
+        return false;
+    }
+
+    /** World position of the snout seat surface (top of the head), following the head pose. Runs on both sides. */
+    public Vec3 getSnoutSeat() {
+        double pivotY;
+        double pitch = 0.0d;
+        double headYaw = snoutHeadYaw();
+        double drop = 0.0d;
+        if (isWallowing()) {
+            pivotY = HEAD_Y_WALLOW;
+            pitch = HEAD_PITCH_WALLOW;
+            drop = wallowDrop();
+        } else if (isSnoozing()) {
+            pivotY = HEAD_Y_SNOOZE;
+            pitch = HEAD_PITCH_SNOOZE;
+        } else if (isInSittingPose()) {
+            pivotY = HEAD_Y_SIT;
+        } else {
+            pivotY = HEAD_Y_STAND;
+        }
+        double px = MODEL_SCALE / 16.0d;
+        double up = (1.501d - pivotY / 16.0d) * MODEL_SCALE
+                + (SNOUT_UP_PX * Math.cos(pitch) - SNOUT_FORWARD_PX * Math.sin(pitch)) * px;
+        double headForward = (SNOUT_FORWARD_PX * Math.cos(pitch) + SNOUT_UP_PX * Math.sin(pitch)) * px;
+        double bodyYaw = Math.toRadians(this.yBodyRot);
+        double headYawWorld = bodyYaw + headYaw;
+        double pivotForward = HEAD_PIVOT_FORWARD_PX * px;
+        double x = getX() - Math.sin(bodyYaw) * pivotForward - Math.sin(headYawWorld) * headForward;
+        double z = getZ() + Math.cos(bodyYaw) * pivotForward + Math.cos(headYawWorld) * headForward;
+        double sink = isInWater() ? 0.625d * px : 0.0d;
+        return new Vec3(x, getY() + up - sink - drop, z);
+    }
+
+    /** The renderer's mud sink while wallowing, in blocks (eased in over the first 12 ticks, like CapybaraRenderer). */
+    private double wallowDrop() {
+        float t = (int) this.level().getGameTime() - getActivityStart();
+        double ease = Mth.clamp(t / 12.0f, 0.0f, 1.0f);
+        ease = ease * ease * (3.0d - 2.0d * ease);
+        return (WALLOW_DROP_BASE + (isBaby() ? 0.15d : WALLOW_DROP) * ease) * MODEL_SCALE;
+    }
+
+    /** The pose's own head turn in radians: the nap's fixed tilt, the bath's slow side-to-side sway (CapybaraModel). */
+    private double snoutHeadYaw() {
+        if (isSnoozing()) return HEAD_YAW_SNOOZE;
+        if (isWallowing()) {
+            float t = (int) this.level().getGameTime() - getActivityStart();
+            return Mth.sin(t * 0.16f) * 0.25f;
+        }
+        return 0.0d;
+    }
+
+    /** Facing of the snout (body yaw plus the pose's head turn), in degrees. */
+    private float snoutYaw() {
+        return this.yBodyRot + (float) Math.toDegrees(snoutHeadYaw());
+    }
+
+    /** Ejects the snout rider with a little hop clear of the face. */
+    public void ejectSnoutRider() {
+        Entity rider = getSnoutRider();
+        if (rider == null) return;
+        rider.stopRiding();
+        double yaw = Math.toRadians(snoutYaw());
+        rider.setDeltaMovement(-Math.sin(yaw) * 0.18d, 0.25d, Math.cos(yaw) * 0.18d);
+        rider.hasImpulse = true;
+    }
+
+    /** Both sides: keeps the head still while something sits on it. Server: water, baths, hurts and the timer end the perch. */
+    private void tickSnoutRider() {
+        Entity rider = getSnoutRider();
+        if (rider == null) return;
+        // A steady head: no looking around with a duckling on the nose
+        this.yHeadRot = this.yBodyRot;
+        this.yHeadRotO = this.yBodyRotO;
+        this.setXRot(0.0f);
+        this.xRotO = 0.0f;
+        if (this.level().isClientSide) return;
+        long now = this.level().getGameTime();
+        if (isSnoozing() && this.snoutRideUntil < now + 40) {
+            this.snoutRideUntil = now + 40; // a napping capybara keeps its percher until it wakes
+        }
+        if (isWallowing() && this.snoutRideUntil < now + 40) {
+            this.snoutRideUntil = now + 40; // and through its mud bath (the seat sinks and sways with the head)
+        }
+        if (!CapybaraConfig.snoutRiding || isBaby() || isTailChasing() || this.hurtTime > 0
+                || rider.isEyeInFluid(FluidTags.WATER) || now >= this.snoutRideUntil) {
+            ejectSnoutRider();
+        }
     }
 
     public void ejectMobPassengers() {
@@ -1220,7 +1456,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
     private void tickMobRiding() {
         if (this.level().isClientSide) return;
 
-        if (!isVehicle()) {
+        if (getBackRider() == null) {
             if (entityData.get(RIDER_FLYING)) entityData.set(RIDER_FLYING, false);
             if (tickCount % 5 != 0) return;
             // Reach is wide sideways and tall upwards so hovering flyers get picked up too
@@ -1236,7 +1472,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
             return;
         }
 
-        if (!(getFirstPassenger() instanceof Mob rider)) return;
+        if (!(getBackRider() instanceof Mob rider)) return;
 
         if (!CapybaraConfig.capybaraAttractionGoal || rider.isEyeInFluid(FluidTags.WATER)) {
             // Held through swimming, but never long enough to drown the rider
@@ -1273,8 +1509,22 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
             super.positionRider(passenger, moveFunction);
             return;
         }
+        if (passenger.getId() == entityData.get(SNOUT_RIDER)) {
+            Vec3 seat = getSnoutSeat();
+            // Sat down into the fur: legs hidden inside the head. No getMyRidingOffset(): Animal's is +0.14, which
+            // would stand every duckling and pup up on the nose
+            double y = seat.y - mob.getBbHeight() * SNOUT_SIT_FRACTION;
+            moveFunction.accept(mob, seat.x, y, seat.z);
+            float yaw = snoutYaw();
+            mob.setYRot(yaw);
+            mob.setYBodyRot(yaw);
+            mob.setYHeadRot(yaw);
+            mob.setOnGround(true);
+            mob.fallDistance = 0.0f;
+            return;
+        }
         double y = getY() + BACK_HEIGHT + mob.getMyRidingOffset() - (entityData.get(RIDER_FLYING) ? FLYER_SINK : 0.0d)
-                - (isSnoozing() ? LYING_SINK : 0.0d);
+                - (isSnoozing() ? LYING_SINK : 0.0d) - (isWallowing() ? WALLOW_BACK_SINK + wallowDrop() : 0.0d);
         moveFunction.accept(mob, getX(), y, getZ());
         mob.setYRot(this.yBodyRot);
         mob.setOnGround(true);
@@ -1315,6 +1565,9 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
         compound.putInt("BathComfort", this.bathComfort);
         compound.putBoolean("LoveWon", this.loveWon);
         compound.putLong("NextLoveRoll", this.nextLoveRoll);
+        if (getSnoutRider() != null) {
+            compound.putLong("SnoutRideUntil", this.snoutRideUntil);
+        }
         if (this.familyParent != null) {
             compound.putUUID("FamilyParent", this.familyParent);
         }
@@ -1362,6 +1615,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
             this.mudTicks = compound.getInt("MudTicks");
         }
         this.familyParent = compound.hasUUID("FamilyParent") ? compound.getUUID("FamilyParent") : null;
+        this.snoutRideUntil = compound.getLong("SnoutRideUntil");
         this.createInventory();
         if (this.inventory != null) {
             ListTag listTag = compound.getList("Items", 10);

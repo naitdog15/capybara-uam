@@ -18,7 +18,7 @@ final class CapybaraGoalHelper {
                 && !capybara.isInWaterOrBubble()
                 && !capybara.isLeashed()
                 && !capybara.isPassenger()
-                && !(capybara.getFirstPassenger() instanceof Player)
+                && !capybara.isRiddenByPlayer()
                 && capybara.getTarget() == null
                 && !capybara.isInLove()
                 && !capybara.isOrderedToSit();

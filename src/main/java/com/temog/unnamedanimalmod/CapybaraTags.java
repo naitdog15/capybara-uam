@@ -29,6 +29,10 @@ public class CapybaraTags {
     // they sit lower on the back and drop their flying pose while riding
     public static final TagKey<EntityType<?>> RESTS_ON_CAPYBARA_BACK =
             TagKey.create(Registries.ENTITY_TYPE, CapybaraUAM.rl("rests_on_capybara_back"));
+    // Small mobs that may perch on an adult capybara's snout (size-gated; pups always may). Building Bridges adds
+    // naturalist:duck so its ducklings perch; adult ducks are too big for the seat
+    public static final TagKey<EntityType<?>> RESTS_ON_CAPYBARA_SNOUT =
+            TagKey.create(Registries.ENTITY_TYPE, CapybaraUAM.rl("rests_on_capybara_snout"));
     // 1.20.1 stand-in for vanilla 1.20.5's minecraft:bypasses_wolf_armor
     public static final TagKey<DamageType> BYPASSES_CAPYBARA_ARMOR =
             TagKey.create(Registries.DAMAGE_TYPE, CapybaraUAM.rl("bypasses_capybara_armor"));

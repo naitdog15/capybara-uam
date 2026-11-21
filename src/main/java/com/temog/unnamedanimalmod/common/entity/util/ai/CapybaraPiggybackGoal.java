@@ -69,7 +69,7 @@ public class CapybaraPiggybackGoal extends Goal implements CapybaraDailyGoal {
         if (this.capybara.getVehicle() == this.adult) {
             return true; // boarded since the last tick(): tick() starts the ride timer
         }
-        return this.walkTicks < WALK_TIMEOUT && !this.adult.isVehicle() && !this.capybara.isBusy();
+        return this.walkTicks < WALK_TIMEOUT && this.adult.getBackRider() == null && !this.capybara.isBusy();
     }
 
     @Override

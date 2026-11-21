@@ -41,7 +41,7 @@ public class CapybaraSnoozeGoal extends Goal implements CapybaraDailyGoal {
         if (this.capybara.level().getGameTime() < this.nextStart) return false;
         if (!this.capybara.isAlive() || this.capybara.isBusy() || this.capybara.isInWaterOrBubble()
                 || this.capybara.isLeashed() || this.capybara.getTarget() != null || this.capybara.isInLove()
-                || this.capybara.isOrderedToSit() || this.capybara.getFirstPassenger() instanceof Player) {
+                || this.capybara.isOrderedToSit() || this.capybara.isRiddenByPlayer()) {
             return false;
         }
         boolean onNappingParent = this.capybara.getVehicle() instanceof Capybara host && host.isSnoozing();

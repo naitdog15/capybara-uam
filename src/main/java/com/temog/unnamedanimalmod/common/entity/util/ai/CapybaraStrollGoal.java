@@ -1,5 +1,6 @@
 package com.temog.unnamedanimalmod.common.entity.util.ai;
 
+import com.temog.unnamedanimalmod.common.entity.Capybara;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
@@ -19,8 +20,16 @@ public class CapybaraStrollGoal extends RandomStrollGoal {
         return this.mob.getPassengers().stream().anyMatch(Player.class::isInstance);
     }
 
+    /** A capybara with something perched on its snout holds still. */
+    private boolean hasSnoutRider() {
+        return this.mob instanceof Capybara capybara && capybara.getSnoutRider() != null;
+    }
+
     @Override
     public boolean canUse() {
+        if (hasSnoutRider()) {
+            return false;
+        }
         if (!this.mob.isVehicle()) {
             return super.canUse();
         }
@@ -49,6 +58,6 @@ public class CapybaraStrollGoal extends RandomStrollGoal {
 
     @Override
     public boolean canContinueToUse() {
-        return !this.mob.getNavigation().isDone() && !carriesPlayer();
+        return !this.mob.getNavigation().isDone() && !carriesPlayer() && !hasSnoutRider();
     }
 }

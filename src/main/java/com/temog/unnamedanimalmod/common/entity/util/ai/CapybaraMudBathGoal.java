@@ -175,7 +175,7 @@ public class CapybaraMudBathGoal extends Goal implements CapybaraDailyGoal {
     public boolean canContinueToUse() {
         if (!this.capybara.isAlive() || this.capybara.isInWaterOrBubble() || this.capybara.getTarget() != null
                 || this.capybara.isInLove() || this.capybara.isOrderedToSit() || this.spot == null
-                || this.capybara.isLeashed() || this.capybara.isPassenger() || this.capybara.getFirstPassenger() instanceof Player
+                || this.capybara.isLeashed() || this.capybara.isPassenger() || this.capybara.isRiddenByPlayer()
                 || !this.capybara.level().getBlockState(this.spot).is(CapybaraTags.MUD_BATH_SPOTS)) {
             return false;
         }
