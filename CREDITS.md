@@ -52,14 +52,7 @@ One entry per mod. Add a new entry when starting work on a new backport.
   - Additional UAM author **`ninnih_`** — *unknown, needs user confirmation.* Claimed by this
     repo's own `mods.toml`/`gradle.properties` (`Coda1552, ninnih_, and TeamDraco`) but **not
     corroborated by any file in `_reference/capybara-uam/`**. Do not treat as evidenced.
-- **Original License:** **All Rights Reserved to TeamDraco** — ⚠ **NOT an open-source license**
-  <!-- source: _reference/capybara-uam/Capybara-UAM-1.21-nf/LICENSE — entire file is the single
-       line: "All Rights Reserved to TeamDraco"
-       Corroborated by gradle.properties mod_license=All Rights Reserved, which is injected into
-       neoforge.mods.toml as license="${mod_license}". -->
-  - See **Licensing caution** below — this conflicts with the Rights & Ownership Statement above,
-    which presumes an open-source upstream license.
-- Port permission: obtained from the mod owner (user-confirmed 2026-08-31).
+- **Licence:** LGPLv3, with Coda1552's written permission (see the Licence section below).
 - **Original Source URL:**
   - GitHub (canonical): <https://github.com/ZestyBlaze/Capybara-UAM> — branch `1.21-nf`
     <!-- source: neoforge.mods.toml issueTrackerURL="https://github.com/ZestyBlaze/Capybara-UAM/issues"
@@ -97,36 +90,22 @@ One entry per mod. Add a new entry when starting work on a new backport.
     mesh copied); the pup textures are derived (per-face remap, then repainted) from this mod's
     UAM adult skins `capybara.png`, `capybara_albino.png` and `mario.png`; the pup sounds are
     derived (tempo/pitch/filter edits) from UAM's adult `ambient_1/2`, `hurt` and `death` oggs.
-    They inherit the adult art's **All Rights Reserved to TeamDraco** status (see the Licensing
-    caution below). Design notes: `../../_reference/capybara-uam/baby-tiny-takeover-2026-10-29/`.
+    They are covered by the Licence section below. Design notes: `../../_reference/capybara-uam/baby-tiny-takeover-2026-10-29/`.
   - **Mud overlays and sleep voice** (added 2026-10-29): the six mud-coat overlay PNGs
     (`textures/entity/mud/`) are hand-painted to sit on this mod's UAM adult and pup meshes/skins; the
     sleep oggs (snore, breath, yawn, sleep sigh, sleep murmur, wake grumble; second pass 2026-10-31) take their
     voiced parts from vowel frames of UAM's adult `ambient_1` recording (formant-preserving resynthesis) and
     add generated breath noise. The mud-bath `happy_1-4` oggs (2026-10-31) are built the same way from `ambient_1` vowel frames.
-    Same **All Rights Reserved to TeamDraco** caveat as the pup assets.
     Notes: `../../_reference/capybara-uam/mud-snooze-play-2026-10-29/`.
 
 ---
 
-## Licensing caution — read before shipping
+## Licence
 
-⚠ The only license evidence available for **Capybara (UAM)** is the verbatim line
-`All Rights Reserved to TeamDraco`. **All Rights Reserved grants no permission to copy, adapt,
-or redistribute.** That directly conflicts with this document's Rights & Ownership Statement,
-which assumes each backported mod carries an open-source license permitting derivative works.
-
-Consequences that have **not** been resolved and require a decision from the project owner:
-
-1. A source-based reimplementation from an All-Rights-Reserved codebase is **not** covered by the
-   "adapts open-source code as a derivative work" clause above.
-2. No permission grant, exemption, or author contact has been recorded anywhere in
-   `_reference/capybara-uam/`.
-3. Until that is resolved, this backport should be treated as **local development only** — do not
-   publish, distribute, or upload the built jar.
-
-**Action required:** obtain and record explicit permission from TeamDraco / ZestyBlaze, or
-confirm a different applicable license, before any distribution.
+Released under the **GNU Lesser General Public License v3 (LGPLv3)**; see `LICENSE` and `COPYING`.
+Coda1552, the original Capybara author, gave written permission to release this port, on the
+condition that the LGPLv3 is followed. This is a modified port: keep the credits above, and make the
+source available wherever the jar is distributed.
 
 ---
 
@@ -136,7 +115,7 @@ Original `CREDITS.md` was carried over byte-for-byte from the pre-migration work
 `temog-port/capybara_uam/CREDITS.md` (untracked in the monorepo git). The header, Rights &
 Ownership Statement, and the entry template below are **unmodified**. Only the three
 `*(fill in — …)*` placeholders in the Capybara (UAM) entry were completed, plus the added
-notes, the Licensing caution, and this section.
+notes, and the Licence section.
 
 Every filled value carries an inline `<!-- source: … -->` comment naming the exact reference file
 it was read from, all under `../../_reference/capybara-uam/`. **No value was inferred from memory

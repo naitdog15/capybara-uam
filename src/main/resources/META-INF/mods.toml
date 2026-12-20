@@ -7,7 +7,7 @@ license="${mod_license}"
 
 [[mods]]
     modId="capybara_uam"
-    version="1.1.0a"
+    version="${mod_version}"
     displayName="UAM: Capybara Standalone"
     description="Forge 1.20.1 standalone port of the Capybara from Unnamed Animal Mod (UAM) by Coda1552, ninnih_, and TeamDraco. Ported to Forge 1.20.1 APIs by Temog."
     credits="Original Capybara design and implementation: Coda1552, ninnih_, TeamDraco — Unnamed Animal Mod (CurseForge: unnamed-animal-mod). Ported to Forge 1.20.1 by Temog."
