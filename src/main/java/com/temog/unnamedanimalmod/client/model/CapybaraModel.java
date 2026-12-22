@@ -16,7 +16,6 @@ import net.minecraft.util.Mth;
 
 import java.util.Collections;
 
-@SuppressWarnings("unchecked")
 public class CapybaraModel extends AgeableListModel<Capybara> {
     /**
      * Per-age numbers for the one universal model. Adult and pup share every formula and differ only in
@@ -203,27 +202,27 @@ public class CapybaraModel extends AgeableListModel<Capybara> {
         return LayerDefinition.create(meshdefinition, 64, 64);
     }
 
-    private static MeshDefinition createMesh(CubeDeformation dilation) {
-        MeshDefinition modelData = new MeshDefinition();
-        PartDefinition modelPartData = modelData.getRoot();
-        modelPartData.addOrReplaceChild("rightBackLeg", CubeListBuilder.create().texOffs(0, 0).addBox(-2.5F, 0.0F, -2.5F, 5.0F, 11.0F, 5.0F, dilation), PartPose.offset(-3.5F, 13.3F, 10.0F));
-        modelPartData.addOrReplaceChild("leftBackLeg", CubeListBuilder.create().texOffs(0, 0).addBox(-2.5F, 0.0F, -2.5F, 5.0F, 11.0F, 5.0F, dilation), PartPose.offset(3.5F, 13.3F, 10.0F));
-        modelPartData.addOrReplaceChild("rightFrontLeg", CubeListBuilder.create().texOffs(50, 0).addBox(-2.0F, 0.0F, -2.0F, 4.0F, 11.0F, 4.0F, dilation), PartPose.offset(-4.0F, 13.3F, -8.0F));
-        modelPartData.addOrReplaceChild("leftFrontLeg", CubeListBuilder.create().texOffs(50, 0).addBox(-2.0F, 0.0F, -2.0F, 4.0F, 11.0F, 4.0F, dilation), PartPose.offset(4.0F, 13.3F, -8.0F));
-        PartDefinition modelPartData1 = modelPartData.addOrReplaceChild("body", CubeListBuilder.create().texOffs(0, 0).addBox(-7.0F, -7.0F, -11.0F, 14.0F, 14.0F, 22.0F, dilation), PartPose.offset(0.0F, 11.0F, 0.0F));
-        modelPartData1.addOrReplaceChild("chestRight", CubeListBuilder.create().texOffs(40, 58).addBox(-2.0F, -4.0F, -4.0F, 2.0F, 8.0F, 8.0F, dilation), PartPose.offset(-7.0F, -3.0F, 4.0F));
-        modelPartData1.addOrReplaceChild("chestLeft", CubeListBuilder.create().texOffs(60, 58).mirror().addBox(0.0F, -4.0F, -4.0F, 2.0F, 8.0F, 8.0F, dilation), PartPose.offset(7.0F, -3.0F, 4.0F));
-        PartDefinition modelPartData2 = modelPartData.addOrReplaceChild("head", CubeListBuilder.create().texOffs(0, 36).addBox(-4.0F, -5.5F, -11.0F, 8.0F, 10.0F, 14.0F, dilation), PartPose.offset(0.0F, 4.5F, -10.0F));
-        modelPartData2.addOrReplaceChild("earRight", CubeListBuilder.create().texOffs(0, 16).addBox(-1.0F, -2.0F, -1.0F, 1.0F, 3.0F, 3.0F, dilation), PartPose.offset(-3.5F, -5.0F, 1.5F));
-        modelPartData2.addOrReplaceChild("earLeft", CubeListBuilder.create().texOffs(0, 16).mirror().addBox(0.0F, -2.0F, -1.0F, 1.0F, 3.0F, 3.0F, dilation), PartPose.offset(3.5F, -5.0F, 1.5F));
-        PartDefinition modelPartData3 = modelPartData2.addOrReplaceChild("hat", CubeListBuilder.create().texOffs(30, 36).addBox(-3.5F, -4.0F, -1.5F, 7.0F, 4.0F, 7.0F, dilation), PartPose.offset(0.0F, -5.1F, -1.5F));
-        modelPartData3.addOrReplaceChild("hatBrim", CubeListBuilder.create().texOffs(45, 17).addBox(-4.0F, 0.0F, -2.0F, 8.0F, 0.0F, 5.0F, dilation), PartPose.offset(0.0F, 0.0F, -3.5F));
-        return modelData;
+    private static MeshDefinition createMesh(CubeDeformation deformation) {
+        MeshDefinition mesh = new MeshDefinition();
+        PartDefinition root = mesh.getRoot();
+        PartDefinition body = root.addOrReplaceChild("body", CubeListBuilder.create().texOffs(0, 0).addBox(-7.0F, -7.0F, -11.0F, 14.0F, 14.0F, 22.0F, deformation), PartPose.offset(0.0F, 11.0F, 0.0F));
+        body.addOrReplaceChild("chestRight", CubeListBuilder.create().texOffs(40, 58).addBox(-2.0F, -4.0F, -4.0F, 2.0F, 8.0F, 8.0F, deformation), PartPose.offset(-7.0F, -3.0F, 4.0F));
+        body.addOrReplaceChild("chestLeft", CubeListBuilder.create().texOffs(60, 58).mirror().addBox(0.0F, -4.0F, -4.0F, 2.0F, 8.0F, 8.0F, deformation), PartPose.offset(7.0F, -3.0F, 4.0F));
+        PartDefinition head = root.addOrReplaceChild("head", CubeListBuilder.create().texOffs(0, 36).addBox(-4.0F, -5.5F, -11.0F, 8.0F, 10.0F, 14.0F, deformation), PartPose.offset(0.0F, 4.5F, -10.0F));
+        head.addOrReplaceChild("earRight", CubeListBuilder.create().texOffs(0, 16).addBox(-1.0F, -2.0F, -1.0F, 1.0F, 3.0F, 3.0F, deformation), PartPose.offset(-3.5F, -5.0F, 1.5F));
+        head.addOrReplaceChild("earLeft", CubeListBuilder.create().texOffs(0, 16).mirror().addBox(0.0F, -2.0F, -1.0F, 1.0F, 3.0F, 3.0F, deformation), PartPose.offset(3.5F, -5.0F, 1.5F));
+        PartDefinition hat = head.addOrReplaceChild("hat", CubeListBuilder.create().texOffs(30, 36).addBox(-3.5F, -4.0F, -1.5F, 7.0F, 4.0F, 7.0F, deformation), PartPose.offset(0.0F, -5.1F, -1.5F));
+        hat.addOrReplaceChild("hatBrim", CubeListBuilder.create().texOffs(45, 17).addBox(-4.0F, 0.0F, -2.0F, 8.0F, 0.0F, 5.0F, deformation), PartPose.offset(0.0F, 0.0F, -3.5F));
+        root.addOrReplaceChild("rightFrontLeg", CubeListBuilder.create().texOffs(50, 0).addBox(-2.0F, 0.0F, -2.0F, 4.0F, 11.0F, 4.0F, deformation), PartPose.offset(-4.0F, 13.3F, -8.0F));
+        root.addOrReplaceChild("leftFrontLeg", CubeListBuilder.create().texOffs(50, 0).addBox(-2.0F, 0.0F, -2.0F, 4.0F, 11.0F, 4.0F, deformation), PartPose.offset(4.0F, 13.3F, -8.0F));
+        root.addOrReplaceChild("rightBackLeg", CubeListBuilder.create().texOffs(0, 0).addBox(-2.5F, 0.0F, -2.5F, 5.0F, 11.0F, 5.0F, deformation), PartPose.offset(-3.5F, 13.3F, 10.0F));
+        root.addOrReplaceChild("leftBackLeg", CubeListBuilder.create().texOffs(0, 0).addBox(-2.5F, 0.0F, -2.5F, 5.0F, 11.0F, 5.0F, deformation), PartPose.offset(3.5F, 13.3F, 10.0F));
+        return mesh;
     }
 
     @Override
     protected Iterable<ModelPart> headParts() {
-        return Collections.EMPTY_LIST;
+        return Collections.emptyList();
     }
 
     @Override
@@ -331,7 +330,7 @@ public class CapybaraModel extends AgeableListModel<Capybara> {
     }
 
     @Override
-    public void setupAnim(Capybara entity, float limbAngle, float limbDistance, float animationProgress, float headYaw, float headPitch) {
+    public void setupAnim(Capybara entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
         Profile p = this.profile;
         // One model instance serves every capybara of its age: undo whatever an activity pose last wrote
         this.body.xScale = 1.0F;
@@ -351,9 +350,9 @@ public class CapybaraModel extends AgeableListModel<Capybara> {
         this.earLeft.yRot = p.earYaw();
 
         this.head.xRot = headPitch * (Mth.PI / 180f);
-        this.head.yRot = headYaw * (Mth.PI / 180f);
+        this.head.yRot = netHeadYaw * (Mth.PI / 180f);
         this.body.yRot = 0;
-        this.body.zRot = Mth.cos(limbAngle * 0.4f) * p.waddle() * limbDistance;
+        this.body.zRot = Mth.cos(limbSwing * 0.4f) * p.waddle() * limbSwingAmount;
 
         if (entity.isInWater()) {
             // One model instance renders every capybara of its age, so every absolute value the other
@@ -369,14 +368,14 @@ public class CapybaraModel extends AgeableListModel<Capybara> {
             this.rightFrontLeg.yRot = 0.0F;
             this.leftFrontLeg.yRot = 0.0F;
 
-            float paddle = Mth.cos(p.walkPhase() + animationProgress * 0.4f);
-            this.body.yRot = Mth.cos(animationProgress * 0.4f) * p.swimBodyYaw();
+            float paddle = Mth.cos(p.walkPhase() + ageInTicks * 0.4f);
+            this.body.yRot = Mth.cos(ageInTicks * 0.4f) * p.swimBodyYaw();
             this.body.zRot = 0;
             this.leftBackLeg.xRot  = paddle * p.swimBackAmp() + p.swimLegBias();
             this.rightBackLeg.xRot = paddle * -p.swimBackAmp() + p.swimLegBias();
             this.rightFrontLeg.xRot = paddle * p.swimFrontAmp() + p.swimLegBias();
             this.leftFrontLeg.xRot  = paddle * -p.swimFrontAmp() + p.swimLegBias();
-            this.head.xRot += Mth.cos(animationProgress * 0.4f) * p.swimHeadBob() + p.swimHeadPitch();
+            this.head.xRot += Mth.cos(ageInTicks * 0.4f) * p.swimHeadBob() + p.swimHeadPitch();
         } else {
             CapybaraActivity activity = entity.getActivity();
             if (activity == CapybaraActivity.SNOOZE) {
@@ -414,7 +413,7 @@ public class CapybaraModel extends AgeableListModel<Capybara> {
                 this.leftFrontLeg.yRot = 0.0F;
                 this.head.y = this.standHeadY;
 
-                float stride = Mth.cos(p.walkPhase() + limbAngle * 0.4f) * p.swing() * limbDistance;
+                float stride = Mth.cos(p.walkPhase() + limbSwing * 0.4f) * p.swing() * limbSwingAmount;
                 this.leftBackLeg.xRot  = stride;
                 this.rightBackLeg.xRot = -stride;
                 this.rightFrontLeg.xRot = stride;

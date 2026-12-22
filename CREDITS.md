@@ -39,48 +39,28 @@ One entry per mod. Add a new entry when starting work on a new backport.
 
 ### Capybara (UAM)
 
-- **Original Name:** Capybara — a standalone release of the Capybara mob from Unnamed Animal Mod
-  <!-- source: _reference/capybara-uam/Capybara-UAM-1.21-nf/README.md — "The Capybara mob from
-       Unnamed Animal Mod in a standalone mod"; gradle.properties mod_name=Capybara -->
-- **Original Authors:** Coda1552, TeamDraco, ZestyBlaze
-  <!-- source: _reference/capybara-uam/Capybara-UAM-1.21-nf/gradle.properties —
-       mod_authors=Coda1552, TeamDraco, ZestyBlaze
-       Corroborated by src/main/templates/META-INF/neoforge.mods.toml —
-       credits="Thank you for Coda and TeamDraco for the original Capybara mod"
-       Reading: the original Capybara mob is Coda1552 + TeamDraco's work; the standalone
-       1.21/NeoForge repackage is maintained by ZestyBlaze (whose GitHub hosts the repo). -->
-  - Additional UAM author **`ninnih_`** — *unknown, needs user confirmation.* Claimed by this
-    repo's own `mods.toml`/`gradle.properties` (`Coda1552, ninnih_, and TeamDraco`) but **not
-    corroborated by any file in `_reference/capybara-uam/`**. Do not treat as evidenced.
+- **Original Name:** Capybara, from **Unnamed Animal Mod** (UAM)
+- **Original Authors:** Coda1552 (Koda) and TeamDraco
+  - The original mod's own `mods.toml` lists its authors as "Coda, Tazz, Ninni, Esuoh" and credits
+    "Sammy;, Ms. Ash". `ninnih_`, named in this repo's `mods.toml`, is taken to be that "Ninni".
 - **Licence:** LGPLv3, with Coda1552's written permission (see the Licence section below).
-- **Original Source URL:**
-  - GitHub (canonical): <https://github.com/ZestyBlaze/Capybara-UAM> — branch `1.21-nf`
-    <!-- source: neoforge.mods.toml issueTrackerURL="https://github.com/ZestyBlaze/Capybara-UAM/issues"
-         and updateJSONURL="https://raw.githubusercontent.com/ZestyBlaze/Capybara-UAM/refs/heads/1.21-nf/updates.json"
-         Repo/branch names are derived from those two URLs; the repo itself was not fetched. -->
-  - CurseForge: <https://www.curseforge.com/minecraft/mc-mods/capybara-uam>
-    <!-- source: neoforge.mods.toml displayURL, and updates.json "homepage" — identical value. -->
-- **Original Version Ported From:** `3.0.0` for Minecraft **1.21.1** / **NeoForge 21.1.161**
-  <!-- source: Capybara-UAM-1.21-nf/gradle.properties — mod_version=3.0.0,
-       minecraft_version=1.21.1, neo_version=21.1.161.
-       updates.json lists 3.0.0 as latest+recommended for 1.21.1 ("Initial Neoforge Port"). -->
-- **Reference Archive:** `../../_reference/capybara-uam/Capybara-UAM-1.21-nf/` (extracted source
-  tree; formerly `reference/Capybara-UAM-1.21-nf.zip` in the monorepo)
+- **Ported From:** TeamDraco's original Unnamed Animal Mod source (`teamdraco.unnamedanimalmod`, Forge 1.16.5 era)
+- **Reference Archive:** `../../_reference/capybara-uam/unnamedanimalmod-master/`
+- **Structure:** follows TeamDraco's layout (`init/UAMEntities`, `init/UAMItems`, `init/UAMSounds`,
+  `client/ClientEvents`, `client/model`, `client/renderer/layer`, `common/entity/util/ai`).
 - **Adapted Package:** `com.temog.unnamedanimalmod`
   <!-- source: this repo's own src/main/java tree. The pre-migration placeholder in this file read
        `com.temog.backport.capybara`, which was never the package actually used. -->
-- **Adapted Mod ID / Group:** `capybara_uam` / `com.temog.backport`
+- **Adapted Mod ID / Group:** `uam_capybaras` (formerly `capybara_uam`) / `com.temog.backport`
   <!-- source: this repo's gradle.properties (mod_id, mod_group_id). -->
 - **Backport Status:** In progress — Capybara armor item + armor/saddle render layers, mount
   events, and a follow-owner goal are implemented in this repo.
 - **Redistribution of Original Jar:** No — source-based port only. No upstream compiled jar is
   present in or shipped by this repo.
 - **Notes:**
-  - The upstream *parent* mod, **Unnamed Animal Mod** (group `teamdraco.unnamedanimalmod`), has a
-    separate snapshot at `../../_reference/capybara-uam/unnamedanimalmod-master/`. That snapshot
-    contains **no LICENSE and no README** — the parent mod's license is therefore
-    **unknown — needs user confirmation**.
-    <!-- verified: find on unnamedanimalmod-master maxdepth 1 for *licen*/*readme* returned nothing. -->
+  - The original source snapshot carries no licence file and its `mods.toml` says "All Rights Reserved".
+    This port relies on Coda1552's written permission to release under the LGPLv3.
+  - The base skins, chest textures and the `ambient_1/2`, `hurt` and `death` sounds are TeamDraco's original files.
   - Wolf-armor-derived art under `../../_reference/capybara-uam/wolf-armor-reference/` originates
     from **Mojang's vanilla Minecraft** wolf armor (1.20.5+). Provenance of those specific PNG
     files and the terms under which vanilla-derived art may ship here are
@@ -117,13 +97,8 @@ Ownership Statement, and the entry template below are **unmodified**. Only the t
 `*(fill in — …)*` placeholders in the Capybara (UAM) entry were completed, plus the added
 notes, and the Licence section.
 
-Every filled value carries an inline `<!-- source: … -->` comment naming the exact reference file
-it was read from, all under `../../_reference/capybara-uam/`. **No value was inferred from memory
-or from the network** — nothing was fetched; URLs above are quoted as they appear in upstream
-metadata files, not visited. Anything not evidenced by a file in `_reference/` is explicitly
-marked *unknown — needs user confirmation* rather than guessed.
-
-Filled 2026-08-31 during the temog-port monorepo → per-repo migration.
+Filled 2026-08-31 during the temog-port monorepo → per-repo migration. The Capybara (UAM) entry was rewritten
+2026-12-23, when the port was reworked against TeamDraco's original source.
 
 ---
 

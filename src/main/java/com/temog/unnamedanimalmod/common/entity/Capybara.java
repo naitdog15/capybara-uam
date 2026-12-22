@@ -2,9 +2,9 @@ package com.temog.unnamedanimalmod.common.entity;
 
 import com.temog.unnamedanimalmod.CapybaraTags;
 import com.temog.unnamedanimalmod.CapybaraConfig;
-import com.temog.unnamedanimalmod.CapybaraUAM;
-import com.temog.unnamedanimalmod.common.EntityRegistry;
-import com.temog.unnamedanimalmod.common.SoundRegistry;
+import com.temog.unnamedanimalmod.UAMCapybaras;
+import com.temog.unnamedanimalmod.init.UAMEntities;
+import com.temog.unnamedanimalmod.init.UAMSounds;
 import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraAnimalAttractionGoal;
 import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraDailyGoal;
 import com.temog.unnamedanimalmod.common.entity.util.ai.CapybaraFollowOwnerGoal;
@@ -28,7 +28,6 @@ import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -159,7 +158,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
     public static final double SNOUT_MAX_WIDTH = 0.45d;
     public static final double SNOUT_MAX_HEIGHT = 0.6d;
     /** Rider persistent-data flag: this passenger sits on the snout. Lives on the rider so a reload re-seats it. */
-    public static final String SNOUT_SEAT_TAG = "capybara_uam_snout_seat";
+    public static final String SNOUT_SEAT_TAG = "uam_capybaras_snout_seat";
     private static final int SNOUT_RIDE_MIN = 600;
     private static final int SNOUT_RIDE_SPREAD = 1200;
     // Adult head geometry copied from CapybaraModel (common code cannot read the client model): head pivot 10 px
@@ -205,7 +204,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
     private static final int DISMOUNT_CHECK_INTERVAL = 20;
     private static final int DISMOUNT_CAPY_ROLL = 10;
     /** Persistent-data key (game time) before which a mob that left a capybara won't snap back on. */
-    public static final String REBOARD_TAG = "capybara_uam_reboard_at";
+    public static final String REBOARD_TAG = "uam_capybaras_reboard_at";
 
     public Capybara(EntityType<? extends TamableAnimal> entityType, Level level) {
         super(entityType, level);
@@ -412,7 +411,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
             this.loveWon = true;
             this.setInLoveTime(LOVE_TICKS);
             this.level().broadcastEntityEvent(this, (byte) 18); // hearts
-            playSleepVoice(SoundRegistry.CAPYBARA_HAPPY.get(), 1.0F); // and a happy hum
+            playSleepVoice(UAMSounds.CAPYBARA_HAPPY.get(), 1.0F); // and a happy hum
         }
     }
 
@@ -594,25 +593,25 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
             return null; // asleep: the snore (played by the snooze goal) is the only voice
         }
         if (isBaby()) {
-            return isAlbino() ? SoundRegistry.CAPYBARA_ALBINO_PUP_AMBIENT.get() : SoundRegistry.CAPYBARA_PUP_AMBIENT.get();
+            return isAlbino() ? UAMSounds.CAPYBARA_ALBINO_PUP_AMBIENT.get() : UAMSounds.CAPYBARA_PUP_AMBIENT.get();
         }
-        return isAlbino() ? SoundRegistry.CAPYBARA_ALBINO_AMBIENT.get() : SoundRegistry.CAPYBARA_AMBIENT.get();
+        return isAlbino() ? UAMSounds.CAPYBARA_ALBINO_AMBIENT.get() : UAMSounds.CAPYBARA_AMBIENT.get();
     }
 
     @Override
     protected SoundEvent getHurtSound(DamageSource damageSource) {
         if (isBaby()) {
-            return isAlbino() ? SoundRegistry.CAPYBARA_ALBINO_PUP_HURT.get() : SoundRegistry.CAPYBARA_PUP_HURT.get();
+            return isAlbino() ? UAMSounds.CAPYBARA_ALBINO_PUP_HURT.get() : UAMSounds.CAPYBARA_PUP_HURT.get();
         }
-        return isAlbino() ? SoundRegistry.CAPYBARA_ALBINO_HURT.get() : SoundRegistry.CAPYBARA_HURT.get();
+        return isAlbino() ? UAMSounds.CAPYBARA_ALBINO_HURT.get() : UAMSounds.CAPYBARA_HURT.get();
     }
 
     @Override
     protected SoundEvent getDeathSound() {
         if (isBaby()) {
-            return isAlbino() ? SoundRegistry.CAPYBARA_ALBINO_PUP_DEATH.get() : SoundRegistry.CAPYBARA_PUP_DEATH.get();
+            return isAlbino() ? UAMSounds.CAPYBARA_ALBINO_PUP_DEATH.get() : UAMSounds.CAPYBARA_PUP_DEATH.get();
         }
-        return isAlbino() ? SoundRegistry.CAPYBARA_ALBINO_DEATH.get() : SoundRegistry.CAPYBARA_DEATH.get();
+        return isAlbino() ? UAMSounds.CAPYBARA_ALBINO_DEATH.get() : UAMSounds.CAPYBARA_DEATH.get();
     }
 
     @Override
@@ -1011,8 +1010,8 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
         // Mount gesture differs depending on whether storage is fitted (that always
         // claims Shift+RMB), so the hint reflects whichever gesture actually applies.
         Component hint = getContainerType() != CONTAINER_NONE
-                ? Component.translatable("entity.capybara_uam.capybara.mount_hint.laden")
-                : Component.translatable("entity.capybara_uam.capybara.mount_hint.unladen");
+                ? Component.translatable("entity.uam_capybaras.capybara.mount_hint.laden")
+                : Component.translatable("entity.uam_capybaras.capybara.mount_hint.unladen");
         player.displayClientMessage(hint, true);
     }
 
@@ -1106,7 +1105,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
 
     @Override
     public @Nullable AgeableMob getBreedOffspring(ServerLevel serverLevel, AgeableMob ageableMob) {
-        Capybara baby = EntityRegistry.CAPYBARA.get().create(serverLevel);
+        Capybara baby = UAMEntities.CAPYBARA.get().create(serverLevel);
         if (baby != null) {
             baby.familyParent = this.getUUID();
         }
@@ -1572,18 +1571,9 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
             compound.putUUID("FamilyParent", this.familyParent);
         }
         if (this.inventory != null) {
-            ListTag listTag = new ListTag();
-            for (int i = 0; i < this.inventory.getContainerSize(); i++) {
-                ItemStack stack = this.inventory.getItem(i);
-                if (!stack.isEmpty()) {
-                    CompoundTag slotTag = new CompoundTag();
-                    slotTag.putByte("Slot", (byte) i);
-                    // 1.20.1: save(CompoundTag) — no registryAccess parameter
-                    stack.save(slotTag);
-                    listTag.add(slotTag);
-                }
-            }
-            compound.put("Items", listTag);
+            NonNullList<ItemStack> items = NonNullList.withSize(this.inventory.getContainerSize(), ItemStack.EMPTY);
+            for (int i = 0; i < items.size(); i++) items.set(i, this.inventory.getItem(i));
+            ContainerHelper.saveAllItems(compound, items);
         }
     }
 
@@ -1600,7 +1590,7 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
             } else {
                 // Unknown/removed item id (e.g. a mod downgrade): drop the data quietly
                 // instead of crashing the load or rendering garbage.
-                CapybaraUAM.LOGGER.warn("Discarding invalid capybara armour data: {}", compound.get("ArmorItem"));
+                UAMCapybaras.LOGGER.warn("Discarding invalid capybara armour data: {}", compound.get("ArmorItem"));
                 setArmorItem(ItemStack.EMPTY);
             }
         }
@@ -1618,15 +1608,9 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
         this.snoutRideUntil = compound.getLong("SnoutRideUntil");
         this.createInventory();
         if (this.inventory != null) {
-            ListTag listTag = compound.getList("Items", 10);
-            for (int i = 0; i < listTag.size(); i++) {
-                CompoundTag slotTag = listTag.getCompound(i);
-                int slot = slotTag.getByte("Slot") & 255;
-                if (slot < this.inventory.getContainerSize()) {
-                    // 1.20.1: ItemStack.of(CompoundTag) — no registryAccess / Optional
-                    this.inventory.setItem(slot, ItemStack.of(slotTag));
-                }
-            }
+            NonNullList<ItemStack> items = NonNullList.withSize(this.inventory.getContainerSize(), ItemStack.EMPTY);
+            ContainerHelper.loadAllItems(compound, items);
+            for (int i = 0; i < items.size(); i++) this.inventory.setItem(i, items.get(i));
         }
     }
 
@@ -1670,16 +1654,14 @@ public class Capybara extends TamableAnimal implements MenuProvider, Saddleable 
             this.inventory = null;
             return;
         }
-        SimpleContainer old = this.inventory;
         int size = getContainerType() == CONTAINER_CHEST && getChestCount() == 2 ? 54 : 27;
-        this.inventory = new SimpleContainer(size);
-        if (old != null) {
-            int copySize = Math.min(old.getContainerSize(), this.inventory.getContainerSize());
-            for (int i = 0; i < copySize; i++) {
-                ItemStack stack = old.getItem(i);
-                if (!stack.isEmpty()) this.inventory.setItem(i, stack.copy());
+        SimpleContainer resized = new SimpleContainer(size);
+        if (this.inventory != null) {
+            for (int i = 0; i < Math.min(size, this.inventory.getContainerSize()); i++) {
+                resized.setItem(i, this.inventory.getItem(i));
             }
         }
+        this.inventory = resized;
     }
 
     @Override

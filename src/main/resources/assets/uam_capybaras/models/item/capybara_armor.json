@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "uam_capybaras:item/capybara_armor"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "uam_capybaras:dyed": 1.0
+      },
+      "model": "uam_capybaras:item/capybara_armor_dyed"
+    }
+  ]
+}

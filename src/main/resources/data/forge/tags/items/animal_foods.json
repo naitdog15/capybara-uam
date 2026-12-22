@@ -1,7 +1,7 @@
 {
   "replace": false,
   "values": [
-    "#capybara_uam:capybara_food",
-    "#capybara_uam:capybara_breeding_food"
+    "#uam_capybaras:capybara_food",
+    "#uam_capybaras:capybara_breeding_food"
   ]
 }

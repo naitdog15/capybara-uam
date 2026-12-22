@@ -3,7 +3,7 @@
   "biomes": "minecraft:mangrove_swamp",
   "spawners": [
     {
-      "type": "capybara_uam:capybara",
+      "type": "uam_capybaras:capybara",
       "weight": 30,
       "minCount": 1,
       "maxCount": 4

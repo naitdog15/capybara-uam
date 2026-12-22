@@ -1,0 +1,19 @@
+{
+  "entity.uam_capybaras.capybara": "Capybara",
+  "entity.uam_capybaras.capybara.mount_hint.laden": "Right-Click to mount!",
+  "entity.uam_capybaras.capybara.mount_hint.unladen": "Shift + Right-Click to mount!",
+  "item.uam_capybaras.capybara_armor": "Capybara Armor",
+  "item.uam_capybaras.capybara_spawn_egg": "Capybara Spawn Egg",
+  "subtitle.uam_capybaras.capybara.albino.ambient": "Albino Capybara whines",
+  "subtitle.uam_capybaras.capybara.albino.death": "Albino Capybara dies",
+  "subtitle.uam_capybaras.capybara.albino.hurt": "Albino Capybara cries",
+  "subtitle.uam_capybaras.capybara.ambient": "Capybara whines",
+  "subtitle.uam_capybaras.capybara.death": "Capybara dies",
+  "subtitle.uam_capybaras.capybara.hurt": "Capybara cries",
+  "subtitle.uam_capybaras.capybara.snore": "Capybara snores",
+  "subtitle.uam_capybaras.capybara.yawn": "Capybara yawns",
+  "subtitle.uam_capybaras.capybara.sleep_sigh": "Capybara sighs",
+  "subtitle.uam_capybaras.capybara.sleep_murmur": "Capybara murmurs",
+  "subtitle.uam_capybaras.capybara.wake_grumble": "Capybara grumbles",
+  "subtitle.uam_capybaras.capybara.happy": "Capybara hums happily"
+}

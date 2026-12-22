@@ -2,8 +2,8 @@ package com.temog.unnamedanimalmod.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import com.temog.unnamedanimalmod.CapybaraUAM;
-import com.temog.unnamedanimalmod.client.CapybaraUAMClient;
+import com.temog.unnamedanimalmod.UAMCapybaras;
+import com.temog.unnamedanimalmod.client.ClientEvents;
 import com.temog.unnamedanimalmod.client.model.CapybaraModel;
 import com.temog.unnamedanimalmod.client.renderer.layer.CapybaraArmorLayer;
 import com.temog.unnamedanimalmod.client.renderer.layer.CapybaraChestLayer;
@@ -22,21 +22,21 @@ public class CapybaraRenderer extends MobRenderer<Capybara, CapybaraModel> {
     /** How far a wallowing body drops below its standing height (scaled units, applied after the 0.77 scale). */
     private static final float WALLOW_SINK = 0.23f;
     private static final float WALLOW_SINK_PUP = 0.15f;
-    private static final ResourceLocation TEXTURE = CapybaraUAM.rl("textures/entity/capybara.png");
-    private static final ResourceLocation ALBINO = CapybaraUAM.rl("textures/entity/capybara_albino.png");
-    private static final ResourceLocation MARIO  = CapybaraUAM.rl("textures/entity/mario.png");
-    private static final ResourceLocation PUP = CapybaraUAM.rl("textures/entity/capybara_pup.png");
-    private static final ResourceLocation ALBINO_PUP = CapybaraUAM.rl("textures/entity/capybara_pup_albino.png");
-    private static final ResourceLocation MARIO_PUP  = CapybaraUAM.rl("textures/entity/capybara_pup_mario.png");
+    private static final ResourceLocation TEXTURE = UAMCapybaras.rl("textures/entity/capybara.png");
+    private static final ResourceLocation ALBINO = UAMCapybaras.rl("textures/entity/capybara_albino.png");
+    private static final ResourceLocation MARIO  = UAMCapybaras.rl("textures/entity/mario.png");
+    private static final ResourceLocation PUP = UAMCapybaras.rl("textures/entity/capybara_pup.png");
+    private static final ResourceLocation ALBINO_PUP = UAMCapybaras.rl("textures/entity/capybara_pup_albino.png");
+    private static final ResourceLocation MARIO_PUP  = UAMCapybaras.rl("textures/entity/capybara_pup_mario.png");
 
     // Pups use their own bespoke mesh; the active model is swapped per entity in render().
     private final CapybaraModel adultModel;
     private final CapybaraModel pupModel;
 
     public CapybaraRenderer(EntityRendererProvider.Context context) {
-        super(context, new CapybaraModel(context.bakeLayer(CapybaraUAMClient.CAPYBARA)), 0.5f);
+        super(context, new CapybaraModel(context.bakeLayer(ClientEvents.CAPYBARA)), 0.5f);
         this.adultModel = this.getModel();
-        this.pupModel = new CapybaraModel(context.bakeLayer(CapybaraUAMClient.CAPYBARA_PUP), CapybaraModel.PUP);
+        this.pupModel = new CapybaraModel(context.bakeLayer(ClientEvents.CAPYBARA_PUP), CapybaraModel.PUP);
         // Mud first: its 0.1 px mesh sits under the 0.25 px armour and 0.5 px saddle meshes
         this.addLayer(new CapybaraMudLayer(this, context.getModelSet()));
         this.addLayer(new CapybaraArmorLayer(this, context.getModelSet()));

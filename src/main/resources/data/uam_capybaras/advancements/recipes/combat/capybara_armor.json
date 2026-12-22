@@ -18,7 +18,7 @@
       "conditions": {
         "items": [
           {
-            "tag": "capybara_uam:armadillo_scutes"
+            "tag": "uam_capybaras:armadillo_scutes"
           }
         ]
       }
@@ -26,7 +26,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipe": "capybara_uam:capybara_armor"
+        "recipe": "uam_capybaras:capybara_armor"
       }
     }
   },
@@ -39,7 +39,7 @@
   ],
   "rewards": {
     "recipes": [
-      "capybara_uam:capybara_armor"
+      "uam_capybaras:capybara_armor"
     ]
   }
 }

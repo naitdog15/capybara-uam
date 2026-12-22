@@ -1,133 +1,133 @@
 {
   "capybara.ambient": {
-    "subtitle": "subtitle.capybara_uam.capybara.ambient",
+    "subtitle": "subtitle.uam_capybaras.capybara.ambient",
     "sounds": [
       {
-        "name": "capybara_uam:ambient_1"
+        "name": "uam_capybaras:ambient_1"
       },
       {
-        "name": "capybara_uam:ambient_2"
+        "name": "uam_capybaras:ambient_2"
       }
     ]
   },
   "capybara.death": {
-    "subtitle": "subtitle.capybara_uam.capybara.death",
+    "subtitle": "subtitle.uam_capybaras.capybara.death",
     "sounds": [
       {
-        "name": "capybara_uam:death"
+        "name": "uam_capybaras:death"
       }
     ]
   },
   "capybara.hurt": {
-    "subtitle": "subtitle.capybara_uam.capybara.hurt",
+    "subtitle": "subtitle.uam_capybaras.capybara.hurt",
     "sounds": [
       {
-        "name": "capybara_uam:hurt"
+        "name": "uam_capybaras:hurt"
       }
     ]
   },
   "capybara.albino.ambient": {
-    "subtitle": "subtitle.capybara_uam.capybara.albino.ambient",
+    "subtitle": "subtitle.uam_capybaras.capybara.albino.ambient",
     "sounds": [
       {
-        "name": "capybara_uam:ambient_1",
+        "name": "uam_capybaras:ambient_1",
         "pitch": 0.93,
         "volume": 0.9
       },
       {
-        "name": "capybara_uam:ambient_2",
+        "name": "uam_capybaras:ambient_2",
         "pitch": 0.92,
         "volume": 0.9
       }
     ]
   },
   "capybara.albino.death": {
-    "subtitle": "subtitle.capybara_uam.capybara.albino.death",
+    "subtitle": "subtitle.uam_capybaras.capybara.albino.death",
     "sounds": [
       {
-        "name": "capybara_uam:death",
+        "name": "uam_capybaras:death",
         "pitch": 0.88
       }
     ]
   },
   "capybara.albino.hurt": {
-    "subtitle": "subtitle.capybara_uam.capybara.albino.hurt",
+    "subtitle": "subtitle.uam_capybaras.capybara.albino.hurt",
     "sounds": [
       {
-        "name": "capybara_uam:hurt",
+        "name": "uam_capybaras:hurt",
         "pitch": 0.93
       }
     ]
   },
   "capybara.pup.ambient": {
-    "subtitle": "subtitle.capybara_uam.capybara.ambient",
+    "subtitle": "subtitle.uam_capybaras.capybara.ambient",
     "sounds": [
       {
-        "name": "capybara_uam:pup_ambient_1",
+        "name": "uam_capybaras:pup_ambient_1",
         "pitch": 0.75
       },
       {
-        "name": "capybara_uam:pup_ambient_2",
+        "name": "uam_capybaras:pup_ambient_2",
         "pitch": 0.75
       }
     ]
   },
   "capybara.pup.hurt": {
-    "subtitle": "subtitle.capybara_uam.capybara.hurt",
+    "subtitle": "subtitle.uam_capybaras.capybara.hurt",
     "sounds": [
       {
-        "name": "capybara_uam:pup_hurt",
+        "name": "uam_capybaras:pup_hurt",
         "pitch": 0.75
       }
     ]
   },
   "capybara.pup.death": {
-    "subtitle": "subtitle.capybara_uam.capybara.death",
+    "subtitle": "subtitle.uam_capybaras.capybara.death",
     "sounds": [
       {
-        "name": "capybara_uam:pup_death",
+        "name": "uam_capybaras:pup_death",
         "pitch": 0.75
       }
     ]
   },
   "capybara.albino.pup.ambient": {
-    "subtitle": "subtitle.capybara_uam.capybara.albino.ambient",
+    "subtitle": "subtitle.uam_capybaras.capybara.albino.ambient",
     "sounds": [
       {
-        "name": "capybara_uam:pup_ambient_1",
+        "name": "uam_capybaras:pup_ambient_1",
         "pitch": 0.6975,
         "volume": 0.9
       },
       {
-        "name": "capybara_uam:pup_ambient_2",
+        "name": "uam_capybaras:pup_ambient_2",
         "pitch": 0.69,
         "volume": 0.9
       }
     ]
   },
   "capybara.albino.pup.hurt": {
-    "subtitle": "subtitle.capybara_uam.capybara.albino.hurt",
+    "subtitle": "subtitle.uam_capybaras.capybara.albino.hurt",
     "sounds": [
       {
-        "name": "capybara_uam:pup_hurt",
+        "name": "uam_capybaras:pup_hurt",
         "pitch": 0.6975
       }
     ]
   },
   "capybara.albino.pup.death": {
-    "subtitle": "subtitle.capybara_uam.capybara.albino.death",
+    "subtitle": "subtitle.uam_capybaras.capybara.albino.death",
     "sounds": [
       {
-        "name": "capybara_uam:pup_death",
+        "name": "uam_capybaras:pup_death",
         "pitch": 0.66
       }
     ]
   },
   "capybara.snore": {
-    "subtitle": "subtitle.capybara_uam.capybara.snore",
+    "subtitle": "subtitle.uam_capybaras.capybara.snore",
     "sounds": [
       {
-        "name": "capybara_uam:snore_1",
+        "name": "uam_capybaras:snore_1",
         "volume": 0.65,
         "pitch": 1.0,
         "weight": 3,
@@ -135,7 +135,7 @@
         "stream": false
       },
       {
-        "name": "capybara_uam:snore_2",
+        "name": "uam_capybaras:snore_2",
         "volume": 0.65,
         "pitch": 1.0,
         "weight": 3,
@@ -143,7 +143,7 @@
         "stream": false
       },
       {
-        "name": "capybara_uam:snore_3",
+        "name": "uam_capybaras:snore_3",
         "volume": 0.65,
         "pitch": 1.0,
         "weight": 3,
@@ -151,7 +151,7 @@
         "stream": false
       },
       {
-        "name": "capybara_uam:snore_4",
+        "name": "uam_capybaras:snore_4",
         "volume": 0.65,
         "pitch": 1.0,
         "weight": 3,
@@ -159,7 +159,7 @@
         "stream": false
       },
       {
-        "name": "capybara_uam:breath_1",
+        "name": "uam_capybaras:breath_1",
         "volume": 0.65,
         "pitch": 1.0,
         "weight": 2,
@@ -167,7 +167,7 @@
         "stream": false
       },
       {
-        "name": "capybara_uam:breath_2",
+        "name": "uam_capybaras:breath_2",
         "volume": 0.65,
         "pitch": 1.0,
         "weight": 2,
@@ -177,10 +177,10 @@
     ]
   },
   "capybara.yawn": {
-    "subtitle": "subtitle.capybara_uam.capybara.yawn",
+    "subtitle": "subtitle.uam_capybaras.capybara.yawn",
     "sounds": [
       {
-        "name": "capybara_uam:yawn_1",
+        "name": "uam_capybaras:yawn_1",
         "volume": 0.75,
         "pitch": 1.0,
         "weight": 1,
@@ -188,7 +188,7 @@
         "stream": false
       },
       {
-        "name": "capybara_uam:yawn_2",
+        "name": "uam_capybaras:yawn_2",
         "volume": 0.75,
         "pitch": 1.0,
         "weight": 1,
@@ -198,10 +198,10 @@
     ]
   },
   "capybara.sleep_sigh": {
-    "subtitle": "subtitle.capybara_uam.capybara.sleep_sigh",
+    "subtitle": "subtitle.uam_capybaras.capybara.sleep_sigh",
     "sounds": [
       {
-        "name": "capybara_uam:sleep_sigh_1",
+        "name": "uam_capybaras:sleep_sigh_1",
         "volume": 0.65,
         "pitch": 1.0,
         "weight": 1,
@@ -209,7 +209,7 @@
         "stream": false
       },
       {
-        "name": "capybara_uam:sleep_sigh_2",
+        "name": "uam_capybaras:sleep_sigh_2",
         "volume": 0.65,
         "pitch": 1.0,
         "weight": 1,
@@ -219,10 +219,10 @@
     ]
   },
   "capybara.sleep_murmur": {
-    "subtitle": "subtitle.capybara_uam.capybara.sleep_murmur",
+    "subtitle": "subtitle.uam_capybaras.capybara.sleep_murmur",
     "sounds": [
       {
-        "name": "capybara_uam:sleep_murmur_1",
+        "name": "uam_capybaras:sleep_murmur_1",
         "volume": 0.65,
         "pitch": 1.0,
         "weight": 1,
@@ -230,7 +230,7 @@
         "stream": false
       },
       {
-        "name": "capybara_uam:sleep_murmur_2",
+        "name": "uam_capybaras:sleep_murmur_2",
         "volume": 0.65,
         "pitch": 1.0,
         "weight": 1,
@@ -240,10 +240,10 @@
     ]
   },
   "capybara.wake_grumble": {
-    "subtitle": "subtitle.capybara_uam.capybara.wake_grumble",
+    "subtitle": "subtitle.uam_capybaras.capybara.wake_grumble",
     "sounds": [
       {
-        "name": "capybara_uam:wake_grumble_1",
+        "name": "uam_capybaras:wake_grumble_1",
         "volume": 0.7,
         "pitch": 1.0,
         "weight": 1,
@@ -251,7 +251,7 @@
         "stream": false
       },
       {
-        "name": "capybara_uam:wake_grumble_2",
+        "name": "uam_capybaras:wake_grumble_2",
         "volume": 0.7,
         "pitch": 1.0,
         "weight": 1,
@@ -261,10 +261,10 @@
     ]
   },
   "capybara.happy": {
-    "subtitle": "subtitle.capybara_uam.capybara.happy",
+    "subtitle": "subtitle.uam_capybaras.capybara.happy",
     "sounds": [
       {
-        "name": "capybara_uam:happy_1",
+        "name": "uam_capybaras:happy_1",
         "volume": 1.0,
         "pitch": 1.0,
         "weight": 3,
@@ -272,7 +272,7 @@
         "stream": false
       },
       {
-        "name": "capybara_uam:happy_2",
+        "name": "uam_capybaras:happy_2",
         "volume": 1.0,
         "pitch": 1.0,
         "weight": 2,
@@ -280,7 +280,7 @@
         "stream": false
       },
       {
-        "name": "capybara_uam:happy_3",
+        "name": "uam_capybaras:happy_3",
         "volume": 1.0,
         "pitch": 1.0,
         "weight": 3,
@@ -288,7 +288,7 @@
         "stream": false
       },
       {
-        "name": "capybara_uam:happy_4",
+        "name": "uam_capybaras:happy_4",
         "volume": 1.0,
         "pitch": 1.0,
         "weight": 1,

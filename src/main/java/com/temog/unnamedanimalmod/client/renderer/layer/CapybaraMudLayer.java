@@ -2,8 +2,8 @@ package com.temog.unnamedanimalmod.client.renderer.layer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.temog.unnamedanimalmod.CapybaraUAM;
-import com.temog.unnamedanimalmod.client.CapybaraUAMClient;
+import com.temog.unnamedanimalmod.UAMCapybaras;
+import com.temog.unnamedanimalmod.client.ClientEvents;
 import com.temog.unnamedanimalmod.client.model.CapybaraModel;
 import com.temog.unnamedanimalmod.common.entity.Capybara;
 import net.minecraft.client.model.geom.EntityModelSet;
@@ -23,14 +23,14 @@ public class CapybaraMudLayer extends RenderLayer<Capybara, CapybaraModel> {
     // Indexed by Capybara.MUD_* stage; stage 0 (clean) never renders
     private static final ResourceLocation[] ADULT = {
             null,
-            CapybaraUAM.rl("textures/entity/mud/adult_splash.png"),
-            CapybaraUAM.rl("textures/entity/mud/adult_wet.png"),
-            CapybaraUAM.rl("textures/entity/mud/adult_dry.png")};
+            UAMCapybaras.rl("textures/entity/mud/adult_splash.png"),
+            UAMCapybaras.rl("textures/entity/mud/adult_wet.png"),
+            UAMCapybaras.rl("textures/entity/mud/adult_dry.png")};
     private static final ResourceLocation[] PUP = {
             null,
-            CapybaraUAM.rl("textures/entity/mud/pup_splash.png"),
-            CapybaraUAM.rl("textures/entity/mud/pup_wet.png"),
-            CapybaraUAM.rl("textures/entity/mud/pup_dry.png")};
+            UAMCapybaras.rl("textures/entity/mud/pup_splash.png"),
+            UAMCapybaras.rl("textures/entity/mud/pup_wet.png"),
+            UAMCapybaras.rl("textures/entity/mud/pup_dry.png")};
 
     // Multiplied into the overlay by Capybara.MUD_TINT_*: as painted, warm brown (silt, peat), cool blue-grey (Aether mud)
     private static final float[][] TINTS = {
@@ -43,25 +43,25 @@ public class CapybaraMudLayer extends RenderLayer<Capybara, CapybaraModel> {
 
     public CapybaraMudLayer(RenderLayerParent<Capybara, CapybaraModel> parent, EntityModelSet modelSet) {
         super(parent);
-        this.adultMud = new CapybaraModel(modelSet.bakeLayer(CapybaraUAMClient.CAPYBARA_MUD));
-        this.pupMud = new CapybaraModel(modelSet.bakeLayer(CapybaraUAMClient.CAPYBARA_PUP_MUD), CapybaraModel.PUP);
+        this.adultMud = new CapybaraModel(modelSet.bakeLayer(ClientEvents.CAPYBARA_MUD));
+        this.pupMud = new CapybaraModel(modelSet.bakeLayer(ClientEvents.CAPYBARA_PUP_MUD), CapybaraModel.PUP);
     }
 
     @Override
-    public void render(PoseStack matrices, MultiBufferSource vertexConsumers, int light, Capybara entity,
-                       float limbAngle, float limbDistance, float tickDelta,
-                       float animationProgress, float headYaw, float headPitch) {
+    public void render(PoseStack poseStack, MultiBufferSource buffer, int light, Capybara entity,
+                       float limbSwing, float limbSwingAmount, float partialTicks,
+                       float ageInTicks, float netHeadYaw, float headPitch) {
         int stage = entity.getMudStage();
         if (stage <= 0 || stage >= ADULT.length || entity.isInvisible()) {
             return;
         }
         CapybaraModel model = entity.isBaby() ? this.pupMud : this.adultMud;
         this.getParentModel().copyPropertiesTo(model); // young/riding flags
-        model.prepareMobModel(entity, limbAngle, limbDistance, tickDelta);
-        model.setupAnim(entity, limbAngle, limbDistance, animationProgress, headYaw, headPitch);
-        VertexConsumer buf = vertexConsumers.getBuffer(RenderType.entityCutoutNoCull((entity.isBaby() ? PUP : ADULT)[stage]));
+        model.prepareMobModel(entity, limbSwing, limbSwingAmount, partialTicks);
+        model.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+        VertexConsumer buf = buffer.getBuffer(RenderType.entityCutoutNoCull((entity.isBaby() ? PUP : ADULT)[stage]));
         // Same overlay as the body, so the red hurt flash and the death tint cover the mud too
         float[] tint = TINTS[Math.max(0, Math.min(entity.getMudTint(), TINTS.length - 1))];
-        model.renderToBuffer(matrices, buf, light, LivingEntityRenderer.getOverlayCoords(entity, 0.0f), tint[0], tint[1], tint[2], 1.0f);
+        model.renderToBuffer(poseStack, buf, light, LivingEntityRenderer.getOverlayCoords(entity, 0.0f), tint[0], tint[1], tint[2], 1.0f);
     }
 }

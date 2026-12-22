@@ -3,23 +3,25 @@ loaderVersion="${loader_version_range}"
 license="${mod_license}"
 
 [[mixins]]
-    config="capybara_uam.mixins.json"
+    config="uam_capybaras.mixins.json"
 
 [[mods]]
-    modId="capybara_uam"
+    modId="uam_capybaras"
     version="${mod_version}"
-    displayName="UAM: Capybara Standalone"
+    displayName="UAM's Capybaras Reborn"
+    logoFile="logo.png"
+    logoBlur=false
     description="Forge 1.20.1 standalone port of the Capybara from Unnamed Animal Mod (UAM) by Coda1552, ninnih_, and TeamDraco. Ported to Forge 1.20.1 APIs by Temog."
     credits="Original Capybara design and implementation: Coda1552, ninnih_, TeamDraco — Unnamed Animal Mod (CurseForge: unnamed-animal-mod). Ported to Forge 1.20.1 by Temog."
 
-[[dependencies.capybara_uam]]
+[[dependencies.uam_capybaras]]
     modId="forge"
     mandatory=true
     versionRange="${forge_version_range}"
     ordering="NONE"
     side="BOTH"
 
-[[dependencies.capybara_uam]]
+[[dependencies.uam_capybaras]]
     modId="minecraft"
     mandatory=true
     versionRange="${minecraft_version_range}"

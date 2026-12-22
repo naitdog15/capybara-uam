@@ -1,7 +1,7 @@
 package com.temog.unnamedanimalmod.common.entity.util.ai;
 
 import com.temog.unnamedanimalmod.CapybaraConfig;
-import com.temog.unnamedanimalmod.common.SoundRegistry;
+import com.temog.unnamedanimalmod.init.UAMSounds;
 import com.temog.unnamedanimalmod.common.entity.Capybara;
 import com.temog.unnamedanimalmod.common.entity.CapybaraActivity;
 import net.minecraft.world.entity.player.Player;
@@ -74,7 +74,7 @@ public class CapybaraSnoozeGoal extends Goal implements CapybaraDailyGoal {
         this.capybara.getNavigation().stop();
         this.capybara.setActivity(CapybaraActivity.SNOOZE);
         this.ticksLeft = 800 + this.capybara.getRandom().nextInt(1600);
-        this.capybara.playSleepVoice(SoundRegistry.CAPYBARA_YAWN.get(), VOICE_VOLUME);
+        this.capybara.playSleepVoice(UAMSounds.CAPYBARA_YAWN.get(), VOICE_VOLUME);
     }
 
     @Override
@@ -112,9 +112,9 @@ public class CapybaraSnoozeGoal extends Goal implements CapybaraDailyGoal {
         if (phase == SNORE_OFFSET) {
             // mostly snores (the sounds.json pool mixes rattled takes with light breaths); now and then a contented sigh
             boolean sigh = this.capybara.getRandom().nextInt(9) == 0;
-            this.capybara.playSleepVoice((sigh ? SoundRegistry.CAPYBARA_SLEEP_SIGH : SoundRegistry.CAPYBARA_SNORE).get(), VOICE_VOLUME);
+            this.capybara.playSleepVoice((sigh ? UAMSounds.CAPYBARA_SLEEP_SIGH : UAMSounds.CAPYBARA_SNORE).get(), VOICE_VOLUME);
         } else if (phase == (SNORE_OFFSET + 35) % CapybaraActivity.BREATH_PERIOD && this.capybara.getRandom().nextInt(14) == 0) {
-            this.capybara.playSleepVoice(SoundRegistry.CAPYBARA_SLEEP_MURMUR.get(), VOICE_VOLUME); // a dream
+            this.capybara.playSleepVoice(UAMSounds.CAPYBARA_SLEEP_MURMUR.get(), VOICE_VOLUME); // a dream
         }
         if (this.capybara.tickCount % 10 == 0 && isDisturbed()) {
             this.capybara.setActivity(CapybaraActivity.NONE);
@@ -135,7 +135,7 @@ public class CapybaraSnoozeGoal extends Goal implements CapybaraDailyGoal {
             this.capybara.setActivity(CapybaraActivity.NONE);
         }
         if (wasAsleep && this.ticksLeft > 0 && this.capybara.isAlive() && this.capybara.level().isDay()) {
-            this.capybara.playSleepVoice(SoundRegistry.CAPYBARA_WAKE_GRUMBLE.get(), VOICE_VOLUME); // woken before the nap was over
+            this.capybara.playSleepVoice(UAMSounds.CAPYBARA_WAKE_GRUMBLE.get(), VOICE_VOLUME); // woken before the nap was over
         }
         this.approaching = false;
         this.buddy = null;

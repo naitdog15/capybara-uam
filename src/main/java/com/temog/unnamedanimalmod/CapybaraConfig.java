@@ -6,7 +6,7 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.config.ModConfigEvent;
 import org.apache.commons.lang3.tuple.Pair;
 
-@Mod.EventBusSubscriber(modid = CapybaraUAM.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD)
+@Mod.EventBusSubscriber(modid = UAMCapybaras.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public class CapybaraConfig {
     public static int capybaraSpawnWeight;
     public static boolean capybaraAttractionGoal;
@@ -29,7 +29,7 @@ public class CapybaraConfig {
         try {
             if (event.getConfig().getSpec() == Common.SPEC) Common.reload();
         } catch (Throwable e) {
-            CapybaraUAM.LOGGER.error("Something went wrong loading the Capybara UAM config, using previous or default values! {}", e.toString());
+            UAMCapybaras.LOGGER.error("Something went wrong loading the UAM's Capybaras Reborn config, using previous or default values! {}", e.toString());
         }
     }
 
@@ -77,7 +77,7 @@ public class CapybaraConfig {
                     .comment("Chance of a naturally spawned Capybara being albino, as 1 in N (20 = 5%). Albinos roll in Mangrove Swamps if Vanilla Backport is loaded, otherwise in regular Swamps")
                     .defineInRange("albino_spawn_chance", 20, 1, 100000);
             mudBaths = builder
-                    .comment("If Capybaras deliberately walk to mud (tag capybara_uam:mud_bath_spots) and take mud baths, getting covered in mud that dries and washes off")
+                    .comment("If Capybaras deliberately walk to mud (tag uam_capybaras:mud_bath_spots) and take mud baths, getting covered in mud that dries and washes off")
                     .define("mud_baths", true);
             mudBathChance = builder
                     .comment("While idle, a Capybara has a 1 in N chance per tick of looking for mud to bathe in (400 = about 20 seconds on average while idle; standing in or beside mud uses a fixed 1 in 30 instead). Pups join an adult's bath much sooner")
@@ -98,7 +98,7 @@ public class CapybaraConfig {
                     .comment("If Capybara pups play with the adults: tail chasing, zoomies around an adult, and climbing onto an adult's back")
                     .define("pup_play", true);
             snoutRiding = builder
-                    .comment("If small mobs perch on an adult Capybara's snout: its own pups now and then, and any mob type in the tag capybara_uam:rests_on_capybara_snout that fits the seat (Building Bridges adds Naturalist ducklings)")
+                    .comment("If small mobs perch on an adult Capybara's snout: its own pups now and then, and any mob type in the tag uam_capybaras:rests_on_capybara_snout that fits the seat (Building Bridges adds Naturalist ducklings)")
                     .define("snout_riding", true);
             pupSnoutChance = builder
                     .comment("While idle near an adult, a Capybara pup has a 1 in N chance per tick of climbing onto its snout (6000 = about once every five idle minutes)")

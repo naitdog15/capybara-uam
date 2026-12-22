@@ -1,8 +1,8 @@
 package com.temog.unnamedanimalmod;
 
-import com.temog.unnamedanimalmod.common.EntityRegistry;
-import com.temog.unnamedanimalmod.common.ItemRegistry;
-import com.temog.unnamedanimalmod.common.SoundRegistry;
+import com.temog.unnamedanimalmod.init.UAMEntities;
+import com.temog.unnamedanimalmod.init.UAMItems;
+import com.temog.unnamedanimalmod.init.UAMSounds;
 import com.temog.unnamedanimalmod.common.entity.Capybara;
 import net.minecraft.core.cauldron.CauldronInteraction;
 import net.minecraft.resources.ResourceLocation;
@@ -20,18 +20,18 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-@Mod(CapybaraUAM.MOD_ID)
-public class CapybaraUAM {
-    public static final String MOD_ID = "capybara_uam";
+@Mod(UAMCapybaras.MOD_ID)
+public class UAMCapybaras {
+    public static final String MOD_ID = "uam_capybaras";
     public static final Logger LOGGER = LogManager.getLogger(MOD_ID);
 
-    public CapybaraUAM() {
+    public UAMCapybaras() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, CapybaraConfig.Common.SPEC);
 
-        EntityRegistry.ENTITY_TYPES.register(bus);
-        SoundRegistry.SOUND_EVENTS.register(bus);
-        ItemRegistry.ITEMS.register(bus);
+        UAMEntities.ENTITIES.register(bus);
+        UAMSounds.SOUNDS.register(bus);
+        UAMItems.ITEMS.register(bus);
 
         bus.addListener(this::onRegisterAttributes);
         bus.addListener(this::onBuildCreativeTab);
@@ -43,21 +43,21 @@ public class CapybaraUAM {
     }
 
     private void onRegisterAttributes(EntityAttributeCreationEvent event) {
-        event.put(EntityRegistry.CAPYBARA.get(), Capybara.createAttributes().build());
+        event.put(UAMEntities.CAPYBARA.get(), Capybara.createAttributes().build());
     }
 
     private void onBuildCreativeTab(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.SPAWN_EGGS) {
-            event.accept(ItemRegistry.CAPYBARA_SPAWN_EGG.get());
+            event.accept(UAMItems.CAPYBARA_SPAWN_EGG.get());
         }
         if (event.getTabKey() == CreativeModeTabs.COMBAT) {
-            event.accept(ItemRegistry.CAPYBARA_ARMOR.get());
+            event.accept(UAMItems.CAPYBARA_ARMOR.get());
         }
     }
 
     private void onCommonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> SpawnPlacements.register(
-                EntityRegistry.CAPYBARA.get(),
+                UAMEntities.CAPYBARA.get(),
                 SpawnPlacements.Type.NO_RESTRICTIONS,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 Capybara::checkCapybaraSpawnRules
@@ -66,6 +66,6 @@ public class CapybaraUAM {
         // enqueueWork makes this map mutation thread-safe against parallel mod setup.
         // DYED_ITEM is vanilla's DyeableLeatherItem wash handler (leather armor uses it).
         event.enqueueWork(() -> CauldronInteraction.WATER.put(
-                ItemRegistry.CAPYBARA_ARMOR.get(), CauldronInteraction.DYED_ITEM));
+                UAMItems.CAPYBARA_ARMOR.get(), CauldronInteraction.DYED_ITEM));
     }
 }

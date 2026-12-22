@@ -1,6 +1,6 @@
 package com.temog.unnamedanimalmod.common.event;
 
-import com.temog.unnamedanimalmod.CapybaraUAM;
+import com.temog.unnamedanimalmod.UAMCapybaras;
 import com.temog.unnamedanimalmod.common.entity.Capybara;
 import net.minecraft.world.entity.Mob;
 import net.minecraftforge.event.entity.EntityMountEvent;
@@ -18,7 +18,7 @@ import net.minecraftforge.fml.common.Mod;
  * deliberate mount sidesteps that race entirely: whatever keeps re-asserting
  * the flag, the rider can't be forced off during the window.
  */
-@Mod.EventBusSubscriber(modid = CapybaraUAM.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@Mod.EventBusSubscriber(modid = UAMCapybaras.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class CapybaraMountEvents {
     private CapybaraMountEvents() {
     }

@@ -2,7 +2,7 @@ package com.temog.unnamedanimalmod.common.entity.util.ai;
 
 import com.temog.unnamedanimalmod.CapybaraConfig;
 import com.temog.unnamedanimalmod.CapybaraTags;
-import com.temog.unnamedanimalmod.common.SoundRegistry;
+import com.temog.unnamedanimalmod.init.UAMSounds;
 import com.temog.unnamedanimalmod.common.entity.Capybara;
 import com.temog.unnamedanimalmod.common.entity.CapybaraActivity;
 import net.minecraft.core.BlockPos;
@@ -222,7 +222,7 @@ public class CapybaraMudBathGoal extends Goal implements CapybaraDailyGoal {
         if (this.wallowTicks % 60 == 25 && random.nextInt(4) != 0) {
             // mostly a contented hum, now and then the ordinary ambient call between them
             if (random.nextFloat() < 0.65f) {
-                this.capybara.playSleepVoice(SoundRegistry.CAPYBARA_HAPPY.get(), 1.0f);
+                this.capybara.playSleepVoice(UAMSounds.CAPYBARA_HAPPY.get(), 1.0f);
             } else {
                 this.capybara.playAmbientSound();
             }
